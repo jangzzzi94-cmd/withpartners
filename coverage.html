@@ -14,6 +14,8 @@
 :root{ --ink:#132a4c; --ink-soft:#5b6b7c; --paper:#f5f7fb; --panel:#fff; --line:#dfe5ec; --amber:#16305c; }
 *{box-sizing:border-box;}
 body{font-family:"Pretendard","Malgun Gothic",sans-serif;background:var(--paper);color:var(--ink);margin:0;padding:0;}
+/* 화면 맨 왼쪽의 작은 바깥 여백 -- 옆으로 아무리 넘겨도 제자리에 그대로 있게 고정한다 */
+body::before{content:"";position:fixed;left:0;top:0;bottom:0;width:18px;background:var(--paper);z-index:20;pointer-events:none;}
 h1{font-size:20px;margin:0 0 4px;}
 h2{font-size:16px;margin:0 0 10px;}
 .sub{color:var(--ink-soft);font-size:13px;margin-bottom:20px;}
@@ -36,9 +38,17 @@ table.preview th{background:#eef2f8;}
    왼쪽의 담보(대분류/항목/합계) 라벨 열은 항상 화면에 그대로 남도록 가로 스크롤에도 고정한다.
    각 표(보장분석표 전/후/마스터)의 colgroup 프리픽스 너비(60px, 150px, 90px 또는 60px, 170px)에
    맞춰 누적 left 값을 지정한다. */
-.stick-l0{position:sticky;left:0;z-index:2;}
-.stick-l60{position:sticky;left:60px;z-index:2;}
-.stick-l210{position:sticky;left:210px;z-index:2;}
+/* 고정되는 자리는 화면 맨 끝(0)이 아니라 표가 시작되는 자리(--stickx: 왼쪽 공백 뒤)다.
+   그래서 오른쪽으로 많이 넘겨도 위쪽 카드/탭과 왼쪽 선이 딱 맞아 어색하지 않다. */
+.stick-l0{position:sticky;left:var(--stickx,0px);z-index:2;}
+.stick-l60{position:sticky;left:calc(var(--stickx,0px) + 60px);z-index:2;}
+.stick-l210{position:sticky;left:calc(var(--stickx,0px) + 210px);z-index:2;}
+/* 고정 열보다 더 왼쪽에 남는 좁은 띠(바깥 여백) -- 여기로 스크롤되는 칸이 비쳐 보이면
+   "왼쪽이 따라오는" 느낌이 나므로, 고정 열에 붙은 가림막으로 항상 같은 모습을 유지한다. */
+.scrollwrap .stick-l0::before{
+  content:"";position:absolute;top:-1px;bottom:-2px;right:100%;width:var(--stickx,0px);
+  background:linear-gradient(to right,var(--paper) 0 18px,var(--panel) 18px 100%);
+}
 /* 세로 고정(top)과 가로 고정(left)이 동시에 걸리는 "모서리" 칸 -- 보장분석표(전)의 헤더 담보
    라벨 칸들 -- 은 둘 다 겹치는 경우에도 항상 맨 위에 그려지도록 z-index를 한 단계 더 높인다. */
 #previewTable thead .stick-l0,
@@ -67,15 +77,15 @@ textarea.pv-meta-input,textarea.af-productname{min-height:34px;line-height:1.35;
 /* 기타(텍스트 태그) 칸은 기존 대비 2배 높이의 고정 크기 박스로 둔다(자동 늘어남 없음,
    필요하면 사용자가 직접 세로로 드래그해서 더 늘릴 수 있다 -- resize:vertical). */
 textarea.pv-etc-input,textarea.master-item-input,textarea.af-item{min-height:48px;line-height:1.35;resize:vertical;}
-/* 표 칸 자체가 스크롤 영역이다 (엑셀 틀 고정). 높이는 화면에 맞춰 JS가 잡아준다. */
-.scrollwrap{overflow:auto;border:1px solid var(--line);border-radius:8px;}
+/* 표 안에서 따로 스크롤(휠)하지 않게 한다. 화면을 아래로 내려도 계약정보 줄은 위에 붙어 따라온다. */
+.scrollwrap{overflow:visible;max-height:none;border:0;border-radius:0;}
 .badge{display:inline-block;background:#eef2f8;color:var(--ink-soft);border-radius:6px;padding:2px 8px;font-size:11px;margin-left:6px;}
 .col-alias{width:100%;}
 .sheettabs{display:flex;gap:4px;margin-bottom:0;border-bottom:2px solid var(--line);}
 
 .sheettab{background:#e4e9f1;color:var(--ink-soft);border:1px solid var(--line);border-bottom:none;border-radius:8px 8px 0 0;padding:10px 20px;font-size:13px;font-weight:600;cursor:pointer;}
 .sheettab.active{background:var(--panel);color:var(--ink);position:relative;top:2px;}
-.sheetpanel{background:var(--panel);border:1px solid var(--line);border-top:none;border-radius:0 0 12px 12px;padding:16px;margin-bottom:20px;}
+.sheetpanel{background:var(--panel);border:1px solid var(--line);border-top:none;border-left:none;border-right:none;border-radius:0;padding:16px;margin-bottom:20px;width:fit-content;min-width:100%;}
 .sheetpanel .card{border:1px solid var(--line);}
 .summary-premium-row{display:flex;gap:16px;margin-bottom:20px;}
 .summary-premium-box{flex:1;border:1px solid var(--line);border-radius:10px;padding:16px 18px;text-align:center;background:#f8fafc;}
@@ -85,18 +95,31 @@ textarea.pv-etc-input,textarea.master-item-input,textarea.af-item{min-height:48p
 .summary-premium-box.diff .val.down{color:#1e7e50;}
 .summary-groups{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
 .page-wrap{max-width:none;margin:0;padding:18px 18px 56px;}
-/* 엑셀의 "틀 고정"처럼 -- 표가 들어 있는 칸이 화면을 꽉 채우고 그 안에서만 좌우·위아래로
-   움직인다. 왼쪽 구분 열과 계약자 줄까지는 제자리에 붙어 있다.
-   페이지 자체는 옆으로 밀리지 않으므로 상단바·탭·버튼은 따로 따라오게 할 필요가 없다. */
-.sheet-head > .head-right{padding-right:2px;}
+/* 옆으로 스크롤해도 상단바와 표 위쪽(탭·업로드칸·버튼)이 화면에 그대로 따라오게 한다.
+   (표가 화면보다 넓어지면 sticky 만으로는 따라오지 못해 상단바는 fixed 로 띄운다) */
+.navbar{position:fixed;top:0;left:0;right:0;width:auto;}
+.page-wrap{width:fit-content;min-width:100%;}
+.follow-x{position:sticky;z-index:4;}
+/* 왼쪽 여백만큼 띄운 자리에 붙어 있게 한다 (바깥 여백 18 / 패널 16 / 카드 16) */
+.page-wrap > .follow-x{left:18px;width:calc(100vw - 36px);}
+.sheetpanel > .follow-x{left:34px;width:calc(100vw - 68px);}
+.card > .follow-x{left:50px;width:calc(100vw - 100px);}
+.sheet-head > .head-right{padding-right:6px;}
 @media (max-width:900px){.summary-groups{grid-template-columns:1fr;}}
 
 /* ====== 휴대폰 화면: 화면을 꽉 채우고, 부가 설명은 감춘다 ====== */
 @media (max-width:640px){
   body{padding:0;}
   .page-wrap{padding:12px 10px 44px;}
-  /* 휴대폰에서는 예전처럼 -- 틀 고정 없이 표만 자기 칸 안에서 옆으로 넘긴다 */
-  .scrollwrap{overflow:auto;max-height:none !important;}
+  /* 휴대폰에서는 예전처럼 -- 고정(따라오기) 방식은 모두 끄고, 표만 자기 칸 안에서 옆으로 넘긴다 */
+  .navbar{position:sticky;top:0;right:auto;}
+  body{padding-top:0 !important;}
+  .page-wrap{width:auto;min-width:0;}
+  .sheetpanel{width:auto;min-width:0;}
+  .scrollwrap{overflow:auto;--stickx:0px !important;}
+  .scrollwrap .stick-l0::before{display:none;}
+  body::before{display:none;}
+  .page-wrap > .follow-x,.sheetpanel > .follow-x,.card > .follow-x{width:auto;position:static;}
   h1{font-size:19px;}
   h2{font-size:15px;}
   .sub{display:none !important;}
@@ -417,6 +440,7 @@ function applyTableMinWidth(table, prefixWidths, dataWidth, dataCount){
   if(!table) return;
   const prefix = prefixWidths.reduce((a,b)=>a+b, 0);
   table.style.width = (prefix + Math.max(dataCount,1) * dataWidth) + "px";
+  if(typeof syncStickyLeft === "function") syncStickyLeft();
 }
 function wireExcelPaste(container){
   if(!container || container.__pasteWired) return;
@@ -1623,27 +1647,24 @@ function applyKeptUI(){
 function syncNavSpacer(){
   const nav = document.querySelector(".navbar");
   if(!nav) return;
-  document.body.style.paddingTop = "";
-  if(true) return;
   // 휴대폰에서는 상단바를 띄우지 않으므로 여백도 주지 않는다
   const fixed = getComputedStyle(nav).position === "fixed";
   document.body.style.paddingTop = fixed ? (nav.offsetHeight + "px") : "";
 }
 function isNarrowScreen(){ return window.matchMedia("(max-width:640px)").matches; }
-// 표 칸이 화면 아래까지 꽉 차도록 높이를 맞춘다 (엑셀 틀 고정처럼 이 안에서만 스크롤)
-function fitGridHeight(wrap){
-  if(!wrap) return;
-  if(isNarrowScreen()){ wrap.style.maxHeight = ""; return; }
-  // 페이지가 통째로 스크롤되면 고정한 줄이 상단바에 가려지므로, 화면 안에 딱 들어가게 잡는다
-  const avail = window.innerHeight - wrap.getBoundingClientRect().top - 24;
-  wrap.style.maxHeight = Math.max(360, Math.round(avail)) + "px";
-}
-function fitAllGrids(){
-  document.querySelectorAll(".sheetpanel .scrollwrap").forEach(w=>{
-    if(w.offsetParent || w.getBoundingClientRect().height) fitGridHeight(w);
+// 표가 시작되는 x좌표를 재서, 왼쪽 고정 열이 그 자리에 붙도록 알려준다
+function syncStickyLeft(){
+  const narrow = isNarrowScreen();
+  document.querySelectorAll(".scrollwrap").forEach(w=>{
+    const t = w.querySelector("table");
+    if(!t) return;
+    if(narrow){ w.style.setProperty("--stickx","0px"); return; }
+    const r = t.getBoundingClientRect();
+    if(!r.width) return;              // 숨어 있는 탭은 건드리지 않는다
+    w.style.setProperty("--stickx", Math.max(0, Math.round(r.left + window.scrollX)) + "px");
   });
 }
-window.addEventListener("resize", fitAllGrids);
+window.addEventListener("resize", syncStickyLeft);
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", syncNavSpacer);
 else syncNavSpacer();
 setTimeout(syncNavSpacer, 300);
@@ -1652,6 +1673,7 @@ window.addEventListener("resize", syncNavSpacer);
 function applyStickyMeta(table){
   if(!table) return;
   syncNavSpacer();
+  syncStickyLeft();
   function run(){
     // 탭이 숨겨져 있으면 높이를 잴 수 없어 엉뚱한 값이 들어간다 -- 보일 때만 계산한다
     if(!table.offsetParent && table.getBoundingClientRect().height === 0) return;
@@ -1662,7 +1684,8 @@ function applyStickyMeta(table){
       });
       return;
     }
-    let acc = 0;   // 표 칸 안에서 스크롤되므로 맨 위(0)부터 쌓는다
+    const nav = document.querySelector(".navbar");
+    let acc = nav ? nav.getBoundingClientRect().height : 0;
     const rows = [];
     if(table.tHead) Array.prototype.push.apply(rows, table.tHead.rows);
     const tb = table.tBodies && table.tBodies[0];
@@ -1678,22 +1701,24 @@ function applyStickyMeta(table){
     const tops = rows.map(tr=>tr.getBoundingClientRect().top);
     const base = tops.length ? tops[0] : 0;
     rows.forEach((tr, idx)=>{
-      const top = Math.round(acc + (tops[idx] - base));
+      const top = Math.floor(acc + (tops[idx] - base));
       const isLast = idx === rows.length - 1;   // 계약자 줄 -- 여기까지가 고정 영역
       Array.prototype.forEach.call(tr.cells, td=>{
         td.style.position = "sticky";
         td.style.top = top + "px";
         td.style.zIndex = (td.className || "").indexOf("stick-l") >= 0 ? "6" : "5";
         td.style.borderBottom = isLast ? "2px solid #8696ab" : "";
+        // 줄과 줄 사이에 생기는 아주 얇은 틈으로 아래 내용이 비쳐 보이지 않게, 자기 색으로 1px 더 칠한다
+        td.style.boxShadow = "";
+        let bg = getComputedStyle(td).backgroundColor;
+        if(!bg || bg === "transparent" || /rgba\(0,\s*0,\s*0,\s*0\)/.test(bg)) bg = "#fff";
+        td.style.boxShadow = "0 1.5px 0 0 " + bg;
       });
     });
   }
   run();
   requestAnimationFrame(run);
   setTimeout(run, 350);
-  const gw = table.closest(".scrollwrap");
-  fitGridHeight(gw);
-  setTimeout(()=>fitGridHeight(gw), 400);
   if(!window.__wpStickyResize){
     window.__wpStickyResize = true;
     window.addEventListener("resize", ()=>{
@@ -3465,7 +3490,8 @@ document.querySelectorAll(".sheettab").forEach(btn=>{
     // 숨겨져 있던 탭은 높이를 잴 수 없어 줄 고정이 계산되지 않으므로, 열릴 때 다시 잡아준다
     if(btn.dataset.sheet === "before") applyStickyMeta(document.getElementById("previewTable"));
     if(btn.dataset.sheet === "after") applyStickyMeta(document.getElementById("afterTable"));
-    setTimeout(fitAllGrids, 60);
+    syncStickyLeft();
+    setTimeout(syncStickyLeft, 60);
   });
 });
 
