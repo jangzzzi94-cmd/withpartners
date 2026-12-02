@@ -31,16 +31,47 @@ async function logout(){
 async function getMyProfile(){
   const { data: { session } } = await supabaseClient.auth.getSession();
   if(!session) return null;
-  const { data, error } = await supabaseClient
+  const BASE_COLS = "id, email, role, points, nickname, name, birth, suspended, created_at";
+  let { data, error } = await supabaseClient
     .from("profiles")
-    .select("id, email, role, points, nickname, name, birth, suspended, created_at")
+    .select(BASE_COLS + ", fax")
     .eq("id", session.user.id)
     .single();
+  if(error){
+    // profiles 테이블에 fax 칸이 아직 없는 경우에도 로그인/프로필이 멈추지 않게 한 번 더 읽는다
+    const retry = await supabaseClient
+      .from("profiles")
+      .select(BASE_COLS)
+      .eq("id", session.user.id)
+      .single();
+    data = retry.data; error = retry.error;
+  }
   if(error){
     console.error(error);
     return null;
   }
+  // 회원가입할 때 적어둔 팩스번호가 아직 프로필에 옮겨지지 않았다면 한 번만 옮겨 적는다
+  try{
+    const meta = (session.user && session.user.user_metadata) || {};
+    const metaFax = String(meta.fax || "").trim();
+    if(data && metaFax && !String(data.fax || "").trim()){
+      const up = await supabaseClient.from("profiles").update({ fax: metaFax }).eq("id", session.user.id);
+      if(!up.error) data.fax = metaFax;
+    }
+  }catch(e){ /* fax 칸이 없으면 그냥 넘어간다 */ }
   return data;
+}
+
+// 팩스번호 저장 (fax 칸이 아직 없으면 알려준다)
+async function updateMyFax(fax){
+  const { data: { session } } = await supabaseClient.auth.getSession();
+  if(!session) return { ok:false, message:"로그인이 필요합니다." };
+  const { error } = await supabaseClient
+    .from("profiles")
+    .update({ fax: String(fax || "").trim() || null })
+    .eq("id", session.user.id);
+  if(error) return { ok:false, message: error.message };
+  return { ok:true };
 }
 
 async function getPointCosts(){
