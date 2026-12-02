@@ -13,11 +13,11 @@
 <style>
 :root{ --ink:#132a4c; --ink-soft:#5b6b7c; --paper:#f5f7fb; --panel:#fff; --line:#dfe5ec; --amber:#16305c; }
 *{box-sizing:border-box;}
-body{font-family:"Pretendard","Malgun Gothic",sans-serif;background:var(--paper);color:var(--ink);margin:0;padding:24px;}
+body{font-family:"Pretendard","Malgun Gothic",sans-serif;background:var(--paper);color:var(--ink);margin:0;padding:0;}
 h1{font-size:20px;margin:0 0 4px;}
 h2{font-size:16px;margin:0 0 10px;}
 .sub{color:var(--ink-soft);font-size:13px;margin-bottom:20px;}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:20px;}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px;}
 .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;}
 input[type=file]{padding:8px;border:1px dashed var(--line);border-radius:8px;background:#fafbfd;flex:1;min-width:260px;}
 input[type=text],input[type=number],input[type=password]{padding:6px 8px;border:1px solid var(--line);border-radius:6px;font-size:13px;}
@@ -31,7 +31,7 @@ button.danger{background:#fff;color:#c0392b;border:1px solid #c0392b;}
 .log{font-size:12px;color:var(--ink-soft);background:#fafbfd;border:1px solid var(--line);border-radius:8px;padding:10px;max-height:220px;overflow:auto;white-space:pre-wrap;margin-top:10px;}
 table.preview{border-collapse:collapse;width:100%;font-size:11.5px;margin-top:10px;table-layout:fixed;}
 table.preview th,table.preview td{border:1px solid var(--line);padding:3px 4px;text-align:center;white-space:normal;word-break:break-word;overflow-wrap:break-word;vertical-align:middle;}
-table.preview th{background:#eef2f8;position:sticky;top:0;z-index:2;}
+table.preview th{background:#eef2f8;}
 /* 왼쪽 담보명 열 고정 -- 상품/플랜 열을 아무리 많이 추가해도, 표를 오른쪽으로 스크롤할 때
    왼쪽의 담보(대분류/항목/합계) 라벨 열은 항상 화면에 그대로 남도록 가로 스크롤에도 고정한다.
    각 표(보장분석표 전/후/마스터)의 colgroup 프리픽스 너비(60px, 150px, 90px 또는 60px, 170px)에
@@ -62,13 +62,14 @@ textarea.pv-meta-input,textarea.af-productname{min-height:34px;line-height:1.35;
 /* 기타(텍스트 태그) 칸은 기존 대비 2배 높이의 고정 크기 박스로 둔다(자동 늘어남 없음,
    필요하면 사용자가 직접 세로로 드래그해서 더 늘릴 수 있다 -- resize:vertical). */
 textarea.pv-etc-input,textarea.master-item-input,textarea.af-item{min-height:48px;line-height:1.35;resize:vertical;}
-.scrollwrap{overflow:auto;max-height:78vh;border:1px solid var(--line);border-radius:8px;}
+/* 표 안에서 따로 스크롤(휠)하지 않도록 높이 제한을 없앴다. 상품이 아주 많을 때만 가로로 밀린다. */
+.scrollwrap{overflow:auto;max-height:none;border:1px solid var(--line);border-radius:8px;}
 .badge{display:inline-block;background:#eef2f8;color:var(--ink-soft);border-radius:6px;padding:2px 8px;font-size:11px;margin-left:6px;}
 .col-alias{width:100%;}
 .sheettabs{display:flex;gap:4px;margin-bottom:0;border-bottom:2px solid var(--line);}
 .sheettab{background:#e4e9f1;color:var(--ink-soft);border:1px solid var(--line);border-bottom:none;border-radius:8px 8px 0 0;padding:10px 20px;font-size:13px;font-weight:600;cursor:pointer;}
 .sheettab.active{background:var(--panel);color:var(--ink);position:relative;top:2px;}
-.sheetpanel{background:var(--panel);border:1px solid var(--line);border-top:none;border-radius:0 0 12px 12px;padding:20px;margin-bottom:20px;}
+.sheetpanel{background:var(--panel);border:1px solid var(--line);border-top:none;border-radius:0 0 12px 12px;padding:16px;margin-bottom:20px;}
 .sheetpanel .card{border:1px solid var(--line);}
 .summary-premium-row{display:flex;gap:16px;margin-bottom:20px;}
 .summary-premium-box{flex:1;border:1px solid var(--line);border-radius:10px;padding:16px 18px;text-align:center;background:#f8fafc;}
@@ -77,13 +78,29 @@ textarea.pv-etc-input,textarea.master-item-input,textarea.af-item{min-height:48p
 .summary-premium-box.diff .val.up{color:#c0392b;}
 .summary-premium-box.diff .val.down{color:#1e7e50;}
 .summary-groups{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
-.page-wrap{max-width:1200px;margin:0 auto;padding:28px 24px 60px;}
+.page-wrap{max-width:none;margin:0;padding:18px 18px 56px;}
+/* ====== 이미지로 저장할 때만 쓰는 서식 (엑셀 인쇄 화면과 비슷하게) ====== */
+.wp-imgsheet{background:#fff;font-family:"Pretendard","Malgun Gothic",sans-serif;color:#1f2d3d;}
+.wp-imgsheet .img-title{
+  background:#17375e;color:#fff;font-size:20px;font-weight:800;text-align:center;
+  padding:12px 16px;border:1px solid #17375e;letter-spacing:-0.3px;
+}
+.wp-imggrid table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:12px;margin:0;}
+.wp-imggrid table th,.wp-imggrid table td{
+  border:1px solid #8ea9c7;padding:5px 6px;text-align:center;vertical-align:middle;
+  word-break:break-word;line-height:1.35;color:#1f2d3d;background:#ffffff;
+}
+.wp-imggrid thead th{background:#dbe5f1;color:#17375e;font-weight:700;}
+.wp-imggrid td.grouplabel{background:#d9d9d9;color:#111;font-weight:700;}
+.wp-imggrid td.label{background:#dbe5f1;color:#17375e;font-weight:600;}
+.wp-imggrid td.pv-sum,.wp-imggrid td.af-sum{background:#ddebf7;color:#c00000;font-weight:700;}
+.wp-imggrid td.meta-cell.kept-cell{background:#ffe699;}
 @media (max-width:900px){.summary-groups{grid-template-columns:1fr;}}
 
 /* ====== 휴대폰 화면: 화면을 꽉 채우고, 부가 설명은 감춘다 ====== */
 @media (max-width:640px){
   body{padding:0;}
-  .page-wrap{max-width:100%;padding:14px 12px 48px;}
+  .page-wrap{padding:12px 10px 44px;}
   h1{font-size:19px;}
   h2{font-size:15px;}
   .sub{display:none !important;}
@@ -3143,13 +3160,13 @@ function renderSwitchSheet(force){
    그대로(입력칸은 글자로 바꿔서) PNG로 저장한다.
    ========================================================================= */
 const IMAGE_SHEETS = [
-  { key:"before",  title:"보장분석표(전)", pick:()=>document.getElementById("previewTable"),
+  { key:"before",  title:"보장분석표(전)", grid:true,  pick:()=>document.getElementById("previewTable"),
     cols:()=> (lastResult && lastResult.columns ? lastResult.columns.length : 0), before:()=>{} },
-  { key:"after",   title:"보장분석표(후)", pick:()=>document.getElementById("afterTable"),
+  { key:"after",   title:"보장분석표(후)", grid:true,  pick:()=>document.getElementById("afterTable"),
     cols:()=> afterColumns.length, before:()=> renderAfterSheet() },
-  { key:"summary", title:"종합비교",       pick:()=>document.querySelector("#sheet-summary .card"),
-    cols:()=> 4, before:()=> renderSummarySheet() },
-  { key:"diff",    title:"보장차이",       pick:()=>document.getElementById("diffTable"),
+  { key:"summary", title:"종합비교",       grid:false, pick:()=>document.querySelector("#sheet-summary .card"),
+    cols:()=> 5, before:()=> renderSummarySheet() },
+  { key:"diff",    title:"보장차이",       grid:false, pick:()=>document.getElementById("diffTable"),
     cols:()=> 3, before:()=> renderDiffSheet() },
 ];
 
@@ -3192,17 +3209,26 @@ async function renderSheetCanvas(def){
   if(!src) throw new Error(def.title + " 내용을 찾지 못했습니다.");
 
   const nCols = Math.max(def.cols() || 0, 6);
-  const width = Math.min(3200, Math.max(1000, 300 + nCols * 125));
+  const width = Math.min(3200, Math.max(1020, 300 + nCols * 128));
 
   const host = document.createElement("div");
-  host.style.cssText = "position:fixed;left:-30000px;top:0;background:#ffffff;padding:20px;" +
-                       "font-family:'Pretendard','Malgun Gothic',sans-serif;color:#132a4c;z-index:-1;width:" + width + "px;";
+  host.className = "wp-imgsheet" + (def.grid ? " wp-imggrid" : "");
+  host.style.cssText = "position:fixed;left:-30000px;top:0;padding:18px;z-index:-1;width:" + width + "px;";
+
   const head = document.createElement("div");
-  const cust = (lastResult && String(lastResult.customerName || "").trim()) ? (String(lastResult.customerName).trim() + "님 ") : "";
-  head.textContent = cust + def.title;
-  head.style.cssText = "font-size:17px;font-weight:800;margin:0 0 12px;";
+  head.className = "img-title";
+  const cust = customerLabel();
+  head.textContent = (cust ? cust + " 님 " : "") + "보장 분석표 - " + def.title;
   host.appendChild(head);
-  host.appendChild(buildImageClone(src));
+
+  const body = buildImageClone(src);
+  if(def.grid){
+    // 합계 열 머리글을 엑셀과 같은 말로 바꿔준다
+    body.querySelectorAll("th").forEach(th=>{
+      if((th.textContent || "").indexOf("합계") >= 0) th.textContent = "고객 보장합산";
+    });
+  }
+  host.appendChild(body);
   document.body.appendChild(host);
   try{
     return await html2canvas(host, { backgroundColor:"#ffffff", scale:2, useCORS:true, logging:false,
@@ -3212,22 +3238,36 @@ async function renderSheetCanvas(def){
   }
 }
 
-function downloadCanvas(canvas, filename){
+// 여러 장을 연달아 내려받을 때 파일명이 빠지는 일이 없도록 넉넉히 기다렸다 다음 장으로 넘어간다.
+function downloadCanvas(canvas, filename, waitMs){
   return new Promise(resolve=>{
     canvas.toBlob(function(blob){
       if(!blob){ resolve(); return; }
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = url; a.download = filename;
-      document.body.appendChild(a); a.click(); document.body.removeChild(a);
-      setTimeout(()=>{ URL.revokeObjectURL(url); resolve(); }, 400);
+      a.href = url;
+      a.setAttribute("download", filename);
+      a.style.display = "none";
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(()=>{ if(a.parentNode) a.parentNode.removeChild(a); }, 100);
+      setTimeout(()=>{ URL.revokeObjectURL(url); }, 10000);
+      setTimeout(resolve, waitMs || 500);
     }, "image/png");
   });
 }
 
+// 고객명 -- 입력칸에 적은 값이 가장 최신이므로 그쪽을 먼저 본다
+function customerLabel(){
+  let v = "";
+  try{ v = String((document.getElementById("customerNameInput") || {}).value || "").trim(); }catch(e){}
+  if(!v && lastResult) v = String(lastResult.customerName || "").trim();
+  if(!v && lastResult) v = String(lastResult.baseName || "").trim();
+  return v;
+}
 function imageFileName(title){
-  const cust = (lastResult && String(lastResult.customerName || "").trim()) || "";
-  return (cust ? cust + " " : "") + title + ".png";
+  const cust = customerLabel();
+  return (cust ? cust + "님 " : "") + title + ".png";
 }
 
 function imageStatus(msg, isErr){
@@ -3259,9 +3299,9 @@ async function saveAllSheetImages(){
       const def = IMAGE_SHEETS[i];
       imageStatus("이미지 저장 중... (" + (i+1) + "/" + IMAGE_SHEETS.length + ") " + def.title);
       const canvas = await renderSheetCanvas(def);
-      await downloadCanvas(canvas, imageFileName(def.title));
+      await downloadCanvas(canvas, imageFileName(def.title), 1400);
     }
-    imageStatus("이미지 4장을 모두 저장했습니다.");
+    imageStatus("이미지 4장을 모두 저장했습니다. (브라우저가 \"여러 파일 다운로드\"를 물어보면 허용해주세요)");
   }catch(e){
     imageStatus("이미지 저장 실패: " + (e && e.message ? e.message : e), true);
   }finally{
