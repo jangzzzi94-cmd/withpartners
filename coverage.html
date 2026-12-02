@@ -44,7 +44,8 @@ table.preview th{background:#eef2f8;}
 #previewTable thead .stick-l0,
 #previewTable thead .stick-l60,
 #previewTable thead .stick-l210{z-index:3;}
-table.preview tr > *:first-child,table.grid tr > *:first-child{border-left:1px solid var(--line);}
+/* 표 바깥쪽 좌우 선은 두지 않는다 (열을 늘려도 끝이 어색하게 잘려 보이지 않도록) */
+table.preview tr > *:last-child,table.grid tr > *:last-child{border-right:0;}
 table.preview tr:first-child > *,table.grid tr:first-child > *{border-top:1px solid var(--line);}
 table.preview td.label{background:#fafbfd;font-weight:600;}
 table.preview td.grouplabel{background:#eef2f8;font-weight:700;}
@@ -67,13 +68,13 @@ textarea.pv-meta-input,textarea.af-productname{min-height:34px;line-height:1.35;
    필요하면 사용자가 직접 세로로 드래그해서 더 늘릴 수 있다 -- resize:vertical). */
 textarea.pv-etc-input,textarea.master-item-input,textarea.af-item{min-height:48px;line-height:1.35;resize:vertical;}
 /* 표 안에서 따로 스크롤(휠)하지 않게 한다. 화면을 아래로 내려도 계약정보 줄은 위에 붙어 따라온다. */
-.scrollwrap{overflow:visible;max-height:none;border:1px solid var(--line);border-radius:8px;}
+.scrollwrap{overflow:visible;max-height:none;border:0;border-radius:0;}
 .badge{display:inline-block;background:#eef2f8;color:var(--ink-soft);border-radius:6px;padding:2px 8px;font-size:11px;margin-left:6px;}
 .col-alias{width:100%;}
 .sheettabs{display:flex;gap:4px;margin-bottom:0;border-bottom:2px solid var(--line);}
 .sheettab{background:#e4e9f1;color:var(--ink-soft);border:1px solid var(--line);border-bottom:none;border-radius:8px 8px 0 0;padding:10px 20px;font-size:13px;font-weight:600;cursor:pointer;}
 .sheettab.active{background:var(--panel);color:var(--ink);position:relative;top:2px;}
-.sheetpanel{background:var(--panel);border:1px solid var(--line);border-top:none;border-radius:0 0 12px 12px;padding:16px;margin-bottom:20px;}
+.sheetpanel{background:var(--panel);border:1px solid var(--line);border-top:none;border-radius:0 0 12px 12px;padding:16px;margin-bottom:20px;width:fit-content;min-width:100%;}
 .sheetpanel .card{border:1px solid var(--line);}
 .summary-premium-row{display:flex;gap:16px;margin-bottom:20px;}
 .summary-premium-box{flex:1;border:1px solid var(--line);border-radius:10px;padding:16px 18px;text-align:center;background:#f8fafc;}
@@ -393,12 +394,20 @@ function numOrZero(v){
    보장분석표(전)/(후) 표가 같은 값(140px)을 데이터 열 너비로 쓰도록 공유한다.
    ========================================================================= */
 const DATA_COL_WIDTH = 112;
+// 왼쪽 라벨 칸(구분/합계)은 항상 같은 너비로 고정하고, 상품 열은 남는 폭을 똑같이 나눠 갖는다.
+// (상품 열에 width를 주지 않으면 table-layout:fixed 가 남은 폭을 균등 분배한다)
 function buildColgroupHtml(prefixWidths, dataWidth, dataCount){
   let html = "<colgroup>";
   prefixWidths.forEach(w=> html += `<col style="width:${w}px">`);
-  for(let i=0;i<dataCount;i++) html += `<col style="width:${dataWidth}px">`;
+  for(let i=0;i<dataCount;i++) html += `<col>`;
   html += "</colgroup>";
   return html;
+}
+// 상품이 많아 한 화면에 안 들어가면 그때만 가로로 넓어지게 최소 너비를 잡아준다.
+function applyTableMinWidth(table, prefixWidths, dataWidth, dataCount){
+  if(!table) return;
+  const prefix = prefixWidths.reduce((a,b)=>a+b, 0);
+  table.style.minWidth = (prefix + Math.max(dataCount,1) * dataWidth) + "px";
 }
 function wireExcelPaste(container){
   if(!container || container.__pasteWired) return;
@@ -465,6 +474,7 @@ function deleteAfterColumn(i){
     if(src){ src.kept = false; applyKeptUI(); }
   }
   if(!afterColumns.length) afterColumns = defaultAfterColumns();
+  padAfterColumns();
   renderAfterSheet();
 }
 
@@ -576,9 +586,13 @@ function wireGridEnterNav(container){
     if(tag === "INPUT" && target.type === "number") return;
     const atStart = target.selectionStart === 0 && target.selectionEnd === 0;
     const atEnd = target.selectionStart === target.value.length && target.selectionEnd === target.value.length;
-    if(e.key === "ArrowLeft" && atStart){
+    // 방금 방향키로 옮겨 와서 글자가 전부 선택된 상태면 한 번만 눌러도 바로 옆 칸으로 간다
+    // (엑셀처럼). 직접 칸 안을 클릭해서 고치는 중일 때는 예전처럼 커서가 끝에 닿아야 넘어간다.
+    const allSelected = target.value.length > 0 &&
+                        target.selectionStart === 0 && target.selectionEnd === target.value.length;
+    if(e.key === "ArrowLeft" && (atStart || allSelected)){
       if(moveGridFocus(container, target, 0, -1)) e.preventDefault();
-    } else if(e.key === "ArrowRight" && atEnd){
+    } else if(e.key === "ArrowRight" && (atEnd || allSelected)){
       if(moveGridFocus(container, target, 0, 1)) e.preventDefault();
     }
   });
@@ -1265,6 +1279,7 @@ runBtn.addEventListener("click", async ()=>{
     });
 
     lastResult = { columns, customerName, baseName: file.name.replace(/\.(pdf|xlsx|xlsm)$/i,"") };
+    padBeforeColumns();   // 보험이 적어도 빈 상품칸 6개는 보이도록
     syncCustomerNameInput(); // 자동으로 읽은 고객명을 입력칸에도 보여준다(직접 고칠 수 있음)
     currentJobId = null; // 새로 분석한 결과이므로 이전에 이어서 작업하던 job과는 무관한 새 작업으로 취급
     updateDlBtnLabel();
@@ -1295,6 +1310,16 @@ const manualAddBtn = document.getElementById("manualAddBtn");
 function syncCustomerNameInput(){
   if(customerNameInput) customerNameInput.value = (lastResult && lastResult.customerName) || "";
 }
+// 상품이 적어도 빈 칸을 6개까지는 만들어 둔다 (보장분석표(전))
+const BEFORE_DEFAULT_COLS = 6;
+function padBeforeColumns(){
+  if(!lastResult || !Array.isArray(lastResult.columns)) return;
+  while(lastResult.columns.length < BEFORE_DEFAULT_COLS) lastResult.columns.push(blankBeforeColumn());
+}
+function padAfterColumns(){
+  while(afterColumns.length < AFTER_DEFAULT_COLS) afterColumns.push(blankAfterColumn());
+}
+
 function blankBeforeColumn(){
   return {
     header: { insurer:"", productName:"", duration:"", term:"", premium:"", holder:"" },
@@ -1416,6 +1441,8 @@ async function loadResumeFile(file){
 
     afterColumns = rawAfterColumns;
     if(!afterColumns.length) afterColumns = defaultAfterColumns();
+    padBeforeColumns();   // 보험이 적어도 빈 상품칸 6개는 보이도록
+    padAfterColumns();
 
     renderPreview(lastResult);
     syncAfterCarryoverFromBefore(); // 위에서 짝지어둔 sourceId를 그대로 이어받아 렌더링(내부에서 renderAfterSheet 호출)
@@ -1586,6 +1613,8 @@ function applyKeptUI(){
 function applyStickyMeta(table){
   if(!table) return;
   function run(){
+    // 탭이 숨겨져 있으면 높이를 잴 수 없어 엉뚱한 값이 들어간다 -- 보일 때만 계산한다
+    if(!table.offsetParent && table.getBoundingClientRect().height === 0) return;
     const nav = document.querySelector(".navbar");
     let acc = nav ? nav.getBoundingClientRect().height : 0;
     const rows = [];
@@ -1631,6 +1660,7 @@ function renderPreview(result){
   card.style.display = "block";
   countBadge.textContent = `상품 ${result.columns.length}건`;
 
+  applyTableMinWidth(table, [60,150,90], DATA_COL_WIDTH, result.columns.length);
   let html = buildColgroupHtml([60,150,90], DATA_COL_WIDTH, result.columns.length);
   html += `<thead><tr><th class="stick-l0"></th><th class="stick-l60">구분</th><th class="stick-l210">합계<br>(D열)</th>`;
   result.columns.forEach((c,i)=> html += `<th>${String.fromCharCode(69+i)}열<br>`+
@@ -2390,6 +2420,7 @@ function ensureTrailingBlankColumn(){
 function renderMasterTable(){
   ensureTrailingBlankColumn();
   const table = document.getElementById("masterTable");
+  applyTableMinWidth(table, [60,170], 160, plans.length);
   let html = buildColgroupHtml([60,170], 160, plans.length);
   html += `<thead><tr><th class="stick-l0"></th><th class="stick-l60">구분</th>`;
   plans.forEach((p,i)=>{
@@ -2907,11 +2938,13 @@ function syncAfterCarryoverFromBefore(){
   const manualColumns = afterColumns.filter(c=>c.source!=="carryover");
   afterColumns = [...newCarryover, ...manualColumns];
   if(!afterColumns.length) afterColumns = defaultAfterColumns();
+  padAfterColumns();
   renderAfterSheet();
 }
 
 function buildAfterSheetSkeleton(){
   const table = document.getElementById("afterTable");
+  applyTableMinWidth(table, [60,150,90], DATA_COL_WIDTH, afterColumns.length);
   let html = buildColgroupHtml([60,150,90], DATA_COL_WIDTH, afterColumns.length);
   html += `<thead><tr><th class="stick-l0"></th><th class="stick-l60">구분</th><th class="stick-l210">합계</th>`;
   afterColumns.forEach((c,i)=>{
@@ -3379,6 +3412,9 @@ document.querySelectorAll(".sheettab").forEach(btn=>{
     if(btn.dataset.sheet === "summary") renderSummarySheet();
     if(btn.dataset.sheet === "diff") renderDiffSheet();
     if(btn.dataset.sheet === "switch") renderSwitchSheet();
+    // 숨겨져 있던 탭은 높이를 잴 수 없어 줄 고정이 계산되지 않으므로, 열릴 때 다시 잡아준다
+    if(btn.dataset.sheet === "before") applyStickyMeta(document.getElementById("previewTable"));
+    if(btn.dataset.sheet === "after") applyStickyMeta(document.getElementById("afterTable"));
   });
 });
 
