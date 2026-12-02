@@ -29,8 +29,8 @@ button.danger{background:#fff;color:#c0392b;border:1px solid #c0392b;}
 .status.err{color:#c0392b;}
 .status.ok{color:#1a7a3c;}
 .log{font-size:12px;color:var(--ink-soft);background:#fafbfd;border:1px solid var(--line);border-radius:8px;padding:10px;max-height:220px;overflow:auto;white-space:pre-wrap;margin-top:10px;}
-table.preview{border-collapse:collapse;width:100%;font-size:11.5px;margin-top:10px;table-layout:fixed;}
-table.preview th,table.preview td{border:1px solid var(--line);padding:3px 4px;text-align:center;white-space:normal;word-break:break-word;overflow-wrap:break-word;vertical-align:middle;}
+table.preview{border-collapse:separate;border-spacing:0;width:100%;font-size:11.5px;margin-top:10px;table-layout:fixed;}
+table.preview th,table.preview td{border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:3px 4px;text-align:center;white-space:normal;word-break:break-word;overflow-wrap:break-word;vertical-align:middle;}
 table.preview th{background:#eef2f8;}
 /* 왼쪽 담보명 열 고정 -- 상품/플랜 열을 아무리 많이 추가해도, 표를 오른쪽으로 스크롤할 때
    왼쪽의 담보(대분류/항목/합계) 라벨 열은 항상 화면에 그대로 남도록 가로 스크롤에도 고정한다.
@@ -44,14 +44,18 @@ table.preview th{background:#eef2f8;}
 #previewTable thead .stick-l0,
 #previewTable thead .stick-l60,
 #previewTable thead .stick-l210{z-index:3;}
+table.preview tr > *:first-child,table.grid tr > *:first-child{border-left:1px solid var(--line);}
+table.preview tr:first-child > *,table.grid tr:first-child > *{border-top:1px solid var(--line);}
 table.preview td.label{background:#fafbfd;font-weight:600;}
 table.preview td.grouplabel{background:#eef2f8;font-weight:700;}
+table.preview td.meta-cell{background:#fff;}
+table.grid td.meta-cell{background:#fff;}
 table.preview td.meta-cell.kept-cell{background:#e8c547;}
 table.grid td.meta-cell.kept-cell{background:#e8c547;}
 table.grid td.limit-warn-cell{background:#fdecea;outline:2px solid #e74c3c;outline-offset:-2px;cursor:help;}
-button.keep-btn.active-keep{background:#e8c547;color:#132a4c;border-color:#c9a227;}
-table.grid{border-collapse:collapse;width:100%;font-size:11.5px;margin-top:10px;table-layout:fixed;}
-table.grid th,table.grid td{border:1px solid var(--line);padding:3px 4px;text-align:center;white-space:normal;word-break:break-word;overflow-wrap:break-word;vertical-align:middle;}
+button.keep-btn.active-keep{background:#1e9e5a;color:#fff;border-color:#17804a;font-weight:700;}
+table.grid{border-collapse:separate;border-spacing:0;width:100%;font-size:11.5px;margin-top:10px;table-layout:fixed;}
+table.grid th,table.grid td{border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:3px 4px;text-align:center;white-space:normal;word-break:break-word;overflow-wrap:break-word;vertical-align:middle;}
 table.grid th{background:#eef2f8;}
 table.grid td.label{background:#fafbfd;font-weight:600;}
 table.grid td.grouplabel{background:#eef2f8;font-weight:700;}
@@ -62,8 +66,8 @@ textarea.pv-meta-input,textarea.af-productname{min-height:34px;line-height:1.35;
 /* 기타(텍스트 태그) 칸은 기존 대비 2배 높이의 고정 크기 박스로 둔다(자동 늘어남 없음,
    필요하면 사용자가 직접 세로로 드래그해서 더 늘릴 수 있다 -- resize:vertical). */
 textarea.pv-etc-input,textarea.master-item-input,textarea.af-item{min-height:48px;line-height:1.35;resize:vertical;}
-/* 표 안에서 따로 스크롤(휠)하지 않도록 높이 제한을 없앴다. 상품이 아주 많을 때만 가로로 밀린다. */
-.scrollwrap{overflow:auto;max-height:none;border:1px solid var(--line);border-radius:8px;}
+/* 표 안에서 따로 스크롤(휠)하지 않게 한다. 화면을 아래로 내려도 계약정보 줄은 위에 붙어 따라온다. */
+.scrollwrap{overflow:visible;max-height:none;border:1px solid var(--line);border-radius:8px;}
 .badge{display:inline-block;background:#eef2f8;color:var(--ink-soft);border-radius:6px;padding:2px 8px;font-size:11px;margin-left:6px;}
 .col-alias{width:100%;}
 .sheettabs{display:flex;gap:4px;margin-bottom:0;border-bottom:2px solid var(--line);}
@@ -79,22 +83,6 @@ textarea.pv-etc-input,textarea.master-item-input,textarea.af-item{min-height:48p
 .summary-premium-box.diff .val.down{color:#1e7e50;}
 .summary-groups{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
 .page-wrap{max-width:none;margin:0;padding:18px 18px 56px;}
-/* ====== 이미지로 저장할 때만 쓰는 서식 (엑셀 인쇄 화면과 비슷하게) ====== */
-.wp-imgsheet{background:#fff;font-family:"Pretendard","Malgun Gothic",sans-serif;color:#1f2d3d;}
-.wp-imgsheet .img-title{
-  background:#17375e;color:#fff;font-size:20px;font-weight:800;text-align:center;
-  padding:12px 16px;border:1px solid #17375e;letter-spacing:-0.3px;
-}
-.wp-imggrid table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:12px;margin:0;}
-.wp-imggrid table th,.wp-imggrid table td{
-  border:1px solid #8ea9c7;padding:5px 6px;text-align:center;vertical-align:middle;
-  word-break:break-word;line-height:1.35;color:#1f2d3d;background:#ffffff;
-}
-.wp-imggrid thead th{background:#dbe5f1;color:#17375e;font-weight:700;}
-.wp-imggrid td.grouplabel{background:#d9d9d9;color:#111;font-weight:700;}
-.wp-imggrid td.label{background:#dbe5f1;color:#17375e;font-weight:600;}
-.wp-imggrid td.pv-sum,.wp-imggrid td.af-sum{background:#ddebf7;color:#c00000;font-weight:700;}
-.wp-imggrid td.meta-cell.kept-cell{background:#ffe699;}
 @media (max-width:900px){.summary-groups{grid-template-columns:1fr;}}
 
 /* ====== 휴대폰 화면: 화면을 꽉 채우고, 부가 설명은 감춘다 ====== */
@@ -1586,11 +1574,54 @@ function applyKeptUI(){
   table.querySelectorAll(".keep-btn").forEach(btn=>{
     const i = Number(btn.dataset.col);
     const kept = !!(lastResult.columns[i] && lastResult.columns[i].kept);
-    btn.textContent = kept ? "유지 중 (해제하려면 클릭)" : "유지";
+    btn.textContent = kept ? "🟢 유지" : "유지";
     btn.classList.toggle("active-keep", kept);
     btn.classList.toggle("secondary", !kept);
   });
   if(typeof renderSwitchSheet === "function") renderSwitchSheet();
+}
+
+/* 화면을 아래로 내려도 머리글과 계약정보 줄(보험회사~계약자)은 위에 붙어 따라오게 한다.
+   줄 높이가 제각각이라 그릴 때마다 실제 높이를 재서 top 값을 계산한다. */
+function applyStickyMeta(table){
+  if(!table) return;
+  function run(){
+    const nav = document.querySelector(".navbar");
+    let acc = nav ? nav.getBoundingClientRect().height : 0;
+    const rows = [];
+    if(table.tHead) Array.prototype.push.apply(rows, table.tHead.rows);
+    const tb = table.tBodies && table.tBodies[0];
+    if(tb){
+      for(let i=0;i<tb.rows.length && i<10;i++){
+        rows.push(tb.rows[i]);
+        if((tb.rows[i].textContent || "").indexOf("계약자") >= 0) break;
+      }
+    }
+    // 고정을 한 번 풀고 원래 줄 위치를 재서 누적 오차 없이 top 값을 잡는다
+    rows.forEach(tr=>Array.prototype.forEach.call(tr.cells, td=>{ td.style.position = ""; td.style.top = ""; }));
+    void table.offsetHeight;
+    const tops = rows.map(tr=>tr.getBoundingClientRect().top);
+    const base = tops.length ? tops[0] : 0;
+    rows.forEach((tr, idx)=>{
+      // 줄 사이에 틈이 생겨 아래 글자가 비쳐 보이지 않도록 살짝 겹쳐 붙인다
+      const top = Math.round(acc + (tops[idx] - base));
+      Array.prototype.forEach.call(tr.cells, td=>{
+        td.style.position = "sticky";
+        td.style.top = top + "px";
+        td.style.zIndex = (td.className || "").indexOf("stick-l") >= 0 ? "6" : "5";
+      });
+    });
+  }
+  run();
+  requestAnimationFrame(run);
+  setTimeout(run, 350);
+  if(!window.__wpStickyResize){
+    window.__wpStickyResize = true;
+    window.addEventListener("resize", ()=>{
+      applyStickyMeta(document.getElementById("previewTable"));
+      applyStickyMeta(document.getElementById("afterTable"));
+    });
+  }
 }
 
 function renderPreview(result){
@@ -1603,7 +1634,7 @@ function renderPreview(result){
   let html = buildColgroupHtml([60,150,90], DATA_COL_WIDTH, result.columns.length);
   html += `<thead><tr><th class="stick-l0"></th><th class="stick-l60">구분</th><th class="stick-l210">합계<br>(D열)</th>`;
   result.columns.forEach((c,i)=> html += `<th>${String.fromCharCode(69+i)}열<br>`+
-    `<button type="button" class="keep-btn ${c.kept?'active-keep':'secondary'}" data-col="${i}" style="margin-top:4px;padding:3px 8px;font-size:11px;">${c.kept?'유지 중 (해제하려면 클릭)':'유지'}</button>`+
+    `<button type="button" class="keep-btn ${c.kept?'active-keep':'secondary'}" data-col="${i}" style="margin-top:4px;padding:3px 8px;font-size:11px;">${c.kept?'🟢 유지':'유지'}</button>`+
     `<button type="button" class="danger" data-delbeforecol="${i}" style="margin-top:4px;margin-left:4px;padding:3px 8px;font-size:11px;">삭제</button></th>`);
   html += "</tr></thead><tbody>";
 
@@ -1701,6 +1732,7 @@ function renderPreview(result){
     });
   });
 
+  applyStickyMeta(table);
   if(typeof renderSwitchSheet === "function") renderSwitchSheet();
 }
 
@@ -2999,6 +3031,7 @@ function buildAfterSheetSkeleton(){
 
   ROW_DEFS.forEach(([row])=> recomputeAfterRowSum(row));
   applyLimitWarningsToDom();
+  applyStickyMeta(table);
 }
 
 // 열 개수는 그대로인 채로 값만 갱신할 때 쓴다 (별칭 매칭으로 자동완성됐을 때 등).
@@ -3159,19 +3192,49 @@ function renderSwitchSheet(force){
    이미지 저장 -- 보장분석표(전)/(후), 종합비교, 보장차이를 화면에 보이는 모습
    그대로(입력칸은 글자로 바꿔서) PNG로 저장한다.
    ========================================================================= */
+// 엑셀 서식 파일의 시트 이름 -- 이미지도 엑셀 인쇄 화면 그대로 뽑는다
 const IMAGE_SHEETS = [
-  { key:"before",  title:"보장분석표(전)", grid:true,  pick:()=>document.getElementById("previewTable"),
-    cols:()=> (lastResult && lastResult.columns ? lastResult.columns.length : 0), before:()=>{} },
-  { key:"after",   title:"보장분석표(후)", grid:true,  pick:()=>document.getElementById("afterTable"),
-    cols:()=> afterColumns.length, before:()=> renderAfterSheet() },
-  { key:"summary", title:"종합비교",       grid:false, pick:()=>document.querySelector("#sheet-summary .card"),
-    cols:()=> 5, before:()=> renderSummarySheet() },
-  { key:"diff",    title:"보장차이",       grid:false, pick:()=>document.getElementById("diffTable"),
-    cols:()=> 3, before:()=> renderDiffSheet() },
+  { key:"before",  title:"보장분석표(전)", sheet:"보장분석표(전)" },
+  { key:"after",   title:"보장분석표(후)", sheet:"보장분석표(후)" },
+  { key:"summary", title:"종합비교",       sheet:"종합 전.후 비교" },
+  { key:"diff",    title:"보장차이",       sheet:"3-1. 보장차이" },
 ];
 
-// 캡처용 복제본: 입력칸은 글자로, 버튼/안내문은 빼고, 고정(sticky)은 풀어준다.
-function buildImageClone(src){
+// 엑셀 다운로드와 똑같은 방법으로 서식에 값을 채운다 (크레딧 차감도, 파일 저장도 하지 않는다)
+async function buildWorkbookForImages(){
+  if(!lastResult) throw new Error("먼저 보장분석표(전)에 내용을 채워주세요.");
+  const res = await fetch("assets/coverage_template.b64.txt");
+  if(!res.ok) throw new Error("서식 파일을 불러오지 못했습니다.");
+  const b64Text = (await res.text()).replace(/\s+/g, "");
+  const binary = atob(b64Text);
+  const buf = new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++) buf[i] = binary.charCodeAt(i);
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buf.buffer);
+
+  const wsBefore = wb.getWorksheet("보장분석표(전)");
+  wsBefore.getCell("C2").value = customerLabel();
+  fillSheetColumns(wsBefore, lastResult.columns, (c, field)=>{
+    if(field === "amounts") return c.amounts;
+    if(field === "text45") return (c.textTags && c.textTags.length) ? c.textTags.join("\n") : "";
+    return c.header[field];
+  });
+  applyKeptFillToMetaCells(wsBefore, lastResult.columns, c=>!!c.kept);
+
+  const wsAfter = wb.getWorksheet("보장분석표(후)");
+  fillSheetColumns(wsAfter, afterColumns, (c, field)=>{
+    if(field === "amounts") return c.items || {};
+    if(field === "text45") return (c.items && c.items["45"]) ? c.items["45"] : "";
+    return c[field];
+  });
+  applyKeptFillToMetaCells(wsAfter, afterColumns, c=>c.source==="carryover");
+
+  setPrintAreaForColumns(wsBefore, Math.max(lastResult.columns.length, 8));
+  setPrintAreaForColumns(wsAfter, Math.max(afterColumns.length, 8));
+  return wb;
+}
+
+function __unusedImageClone(src){
   const node = src.cloneNode(true);
   node.querySelectorAll("button").forEach(el=> el.remove());
   node.querySelectorAll(".sub").forEach(el=> el.remove());
@@ -3202,37 +3265,22 @@ function buildImageClone(src){
   return node;
 }
 
-async function renderSheetCanvas(def){
+// 엑셀 인쇄 영역을 그대로 그린 뒤 그 모습 그대로 이미지로 만든다
+async function renderSheetCanvas(def, wb){
   if(typeof html2canvas !== "function") throw new Error("이미지 변환 기능을 불러오지 못했습니다. 새로고침 후 다시 시도해주세요.");
-  try{ def.before(); }catch(e){}
-  const src = def.pick();
-  if(!src) throw new Error(def.title + " 내용을 찾지 못했습니다.");
-
-  const nCols = Math.max(def.cols() || 0, 6);
-  const width = Math.min(3200, Math.max(1020, 300 + nCols * 128));
-
+  if(!window.__wpXlsxRender) throw new Error("엑셀 서식 그리기 기능을 불러오지 못했습니다. 새로고침 후 다시 시도해주세요.");
+  const r = window.__wpXlsxRender.renderSheet(wb, def.sheet);
   const host = document.createElement("div");
-  host.className = "wp-imgsheet" + (def.grid ? " wp-imggrid" : "");
-  host.style.cssText = "position:fixed;left:-30000px;top:0;padding:18px;z-index:-1;width:" + width + "px;";
-
-  const head = document.createElement("div");
-  head.className = "img-title";
-  const cust = customerLabel();
-  head.textContent = (cust ? cust + " 님 " : "") + "보장 분석표 - " + def.title;
-  host.appendChild(head);
-
-  const body = buildImageClone(src);
-  if(def.grid){
-    // 합계 열 머리글을 엑셀과 같은 말로 바꿔준다
-    body.querySelectorAll("th").forEach(th=>{
-      if((th.textContent || "").indexOf("합계") >= 0) th.textContent = "고객 보장합산";
-    });
-  }
-  host.appendChild(body);
+  host.style.cssText = "position:fixed;left:-30000px;top:0;z-index:-1;background:#ffffff;width:" +
+                       r.width + "px;height:" + r.height + "px;";
+  host.appendChild(r.root);
   document.body.appendChild(host);
   try{
-    return await html2canvas(host, { backgroundColor:"#ffffff", scale:2, useCORS:true, logging:false,
-                                     windowWidth: width + 80 });
+    window.__wpXlsxRender.afterAttach(r);
+    await new Promise(done=>setTimeout(done, 60));
+    return await html2canvas(r.root, { backgroundColor:"#ffffff", scale:2, useCORS:true, logging:false,
+                                       width: r.width, height: r.height,
+                                       windowWidth: r.width + 60, windowHeight: r.height + 60 });
   } finally {
     host.remove();
   }
@@ -3282,7 +3330,8 @@ async function saveSheetImage(key){
   if(!def) return;
   imageStatus(def.title + " 이미지를 만드는 중...");
   try{
-    const canvas = await renderSheetCanvas(def);
+    const wb = await buildWorkbookForImages();
+    const canvas = await renderSheetCanvas(def, wb);
     await downloadCanvas(canvas, imageFileName(def.title));
     imageStatus(def.title + " 이미지를 저장했습니다.");
   }catch(e){
@@ -3295,10 +3344,12 @@ async function saveAllSheetImages(){
   const btn = document.getElementById("imgAllBtn");
   if(btn) btn.disabled = true;
   try{
+    imageStatus("서식을 준비하는 중...");
+    const wb = await buildWorkbookForImages();
     for(let i=0;i<IMAGE_SHEETS.length;i++){
       const def = IMAGE_SHEETS[i];
       imageStatus("이미지 저장 중... (" + (i+1) + "/" + IMAGE_SHEETS.length + ") " + def.title);
-      const canvas = await renderSheetCanvas(def);
+      const canvas = await renderSheetCanvas(def, wb);
       await downloadCanvas(canvas, imageFileName(def.title), 1400);
     }
     imageStatus("이미지 4장을 모두 저장했습니다. (브라우저가 \"여러 파일 다운로드\"를 물어보면 허용해주세요)");
@@ -4205,6 +4256,346 @@ button.mdanger:disabled{ opacity:.5; cursor:default; }
   if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
   setTimeout(boot, 1500);
+})();
+</script>
+<!-- ===== 엑셀 서식 그대로 이미지로 저장하기 ===== -->
+<script>
+/* =========================================================================
+   엑셀(원본 서식) 시트를 화면용 표로 다시 그린다.
+   - 다운로드 때 만드는 것과 같은 방식으로 서식 파일에 값을 채운 뒤, 엑셀의 "인쇄 영역"에 해당하는
+     구간을 칸 너비·줄 높이·병합·색·테두리·글꼴·숫자 표기("3,000만원")·로고 그림까지 그대로 옮긴다.
+   - 서식 안의 수식(합계, 전/후 가져오기)은 엑셀이 열 때 계산해 주던 값이라, 여기서 같은 규칙으로 계산한다.
+   - 이 블록은 읽기만 한다 (엑셀 다운로드 기능은 건드리지 않는다).
+   ========================================================================= */
+(function(){
+  const PX = 7;                       // 엑셀 열 너비 1 = 약 7px
+  const FONT_STACK = '"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR","Noto Sans CJK SC","Segoe UI",sans-serif';
+
+  /* ---------- 색 ---------- */
+  function themeColors(wb){
+    const out = {};
+    try{
+      const xml = (wb._themes && (wb._themes.theme1 || Object.values(wb._themes)[0])) || "";
+      const names = ["dk1","lt1","dk2","lt2","accent1","accent2","accent3","accent4","accent5","accent6"];
+      names.forEach(n=>{
+        const m = new RegExp("<a:"+n+">([\\s\\S]*?)</a:"+n+">").exec(xml); if(!m) return;
+        const v = /(?:srgbClr val|lastClr)="([0-9A-Fa-f]{6})"/.exec(m[1]); if(v) out[n] = v[1].toUpperCase();
+      });
+    }catch(e){}
+    const d = { dk1:"000000", lt1:"FFFFFF", dk2:"44546A", lt2:"E7E6E6", accent1:"5B9BD5", accent2:"ED7D31", accent3:"A5A5A5", accent4:"FFC000", accent5:"4472C4", accent6:"70AD47" };
+    Object.keys(d).forEach(k=>{ if(!out[k]) out[k] = d[k]; });
+    return out;
+  }
+  function hexToHsl(hex){
+    let r = parseInt(hex.slice(0,2),16)/255, g = parseInt(hex.slice(2,4),16)/255, b = parseInt(hex.slice(4,6),16)/255;
+    const mx = Math.max(r,g,b), mn = Math.min(r,g,b); let h = 0, s = 0; const l = (mx+mn)/2;
+    if(mx !== mn){
+      const d = mx - mn; s = l > .5 ? d/(2-mx-mn) : d/(mx+mn);
+      if(mx === r) h = (g-b)/d + (g<b?6:0); else if(mx === g) h = (b-r)/d + 2; else h = (r-g)/d + 4;
+      h /= 6;
+    }
+    return [h,s,l];
+  }
+  function hslToHex(h,s,l){
+    function f(p,q,t){ if(t<0) t+=1; if(t>1) t-=1; if(t<1/6) return p+(q-p)*6*t; if(t<1/2) return q; if(t<2/3) return p+(q-p)*(2/3-t)*6; return p; }
+    let r,g,b;
+    if(s === 0){ r = g = b = l; } else { const q = l<.5 ? l*(1+s) : l+s-l*s, p = 2*l-q; r = f(p,q,h+1/3); g = f(p,q,h); b = f(p,q,h-1/3); }
+    return [r,g,b].map(x=>("0"+Math.round(x*255).toString(16)).slice(-2)).join("");
+  }
+  function colorCss(wb, color, tc){
+    if(!color) return null;
+    let hex = null;
+    if(color.argb){ hex = String(color.argb).slice(-6); if(String(color.argb).length === 8 && String(color.argb).slice(0,2) === "00" && color.argb !== "00000000") hex = String(color.argb).slice(-6); }
+    else if(typeof color.theme === "number"){
+      const order = ["lt1","dk1","lt2","dk2","accent1","accent2","accent3","accent4","accent5","accent6"];
+      hex = tc[order[color.theme]] || null;
+    } else if(typeof color.indexed === "number"){
+      hex = ({ 8:"000000", 9:"FFFFFF", 10:"FF0000", 64:"000000" })[color.indexed] || null;
+    }
+    if(!hex) return null;
+    if(color.tint){
+      const hsl = hexToHsl(hex); let l = hsl[2];
+      l = color.tint < 0 ? l*(1+color.tint) : l*(1-color.tint) + color.tint;
+      hex = hslToHex(hsl[0], hsl[1], Math.max(0, Math.min(1, l)));
+    }
+    return "#" + hex;
+  }
+
+  /* ---------- 값 계산 (서식 안의 수식 규칙) ---------- */
+  function colNum(s){ let n = 0; for(const ch of s) n = n*26 + (ch.charCodeAt(0) - 64); return n; }
+  function isBlank(v){ return v === null || v === undefined || v === ""; }
+  function rowNumbers(ws, r, c1, c2, mode){
+    let sum = 0;
+    const last = Math.min(c2, Math.max(ws.columnCount, c1));
+    for(let c = c1; c <= last; c++){
+      const v = evalCell(ws, r, c);
+      if(typeof v === "number"){ sum += v; }
+      else if(mode === "text" && typeof v === "string"){
+        const n = Number(v.replace(/원/g,"").replace(/,/g,"").trim());
+        if(v.trim() !== "" && Number.isFinite(n)) sum += n;
+      }
+    }
+    return sum;
+  }
+  const evalMemo = new WeakMap();
+  function evalCell(ws, r, c){
+    let memo = evalMemo.get(ws); if(!memo){ memo = new Map(); evalMemo.set(ws, memo); }
+    const key = r + ":" + c; if(memo.has(key)) return memo.get(key);
+    memo.set(key, null); // 순환 방지
+    const cell = ws.getCell(r, c); let v = cell.value, out;
+    if(v && typeof v === "object" && !(v instanceof Date) && !v.richText && !v.error && !v.hyperlink && ("formula" in v || "sharedFormula" in v || "result" in v)){
+      let f = ""; try{ f = cell.formula || ""; }catch(e){}
+      f = String(f).replace(/^=/,"").replace(/\s+/g,"");
+      let m;
+      if((m = /^IF\('([^']+)'!([A-Z]+)(\d+)="",""?,'[^']+'!\2\3\)$/.exec(f))){
+        const os = ws.workbook.getWorksheet(m[1]);
+        const x = os ? evalCell(os, Number(m[3]), colNum(m[2])) : null;
+        out = isBlank(x) ? "" : x;
+      } else if((m = /^SUM\(([A-Z]+)(\d+):([A-Z]+)(\d+)\)$/.exec(f))){
+        out = rowNumbers(ws, Number(m[2]), colNum(m[1]), colNum(m[3]), "num");
+      } else if((m = /^IF\(SUMPRODUCT\(--IFERROR\(VALUE\(SUBSTITUTE\(([A-Z]+)(\d+):([A-Z]+)(\d+),"원",""\)\),0\)\)=0,"",TEXT\(/.exec(f))){
+        const s = rowNumbers(ws, Number(m[2]), colNum(m[1]), colNum(m[3]), "text");
+        out = s === 0 ? "" : Math.round(s).toLocaleString("en-US") + "원";
+      } else {
+        out = ("result" in v) ? v.result : null; // 모르는 수식은 파일에 저장된 값을 그대로 쓴다
+        if(out && typeof out === "object" && out.error) out = "";
+      }
+    } else out = v;
+    memo.set(key, out); return out;
+  }
+
+  /* ---------- 숫자 표기 ---------- */
+  function fmtNumber(v, fmt){
+    if(typeof v !== "number") return String(v);
+    if(!fmt || fmt === "General") return String(v);
+    const secs = fmt.split(";"); let sec = secs[0], val = v, red = false;
+    if(v < 0 && secs.length > 1){ sec = secs[1]; val = -v; red = /\[Red\]/i.test(sec); }
+    else if(v === 0 && secs.length > 2) sec = secs[2];
+    let out = "", i = 0;
+    while(i < sec.length){
+      const ch = sec[i];
+      if(ch === '"'){ const j = sec.indexOf('"', i+1); const e = j < 0 ? sec.length : j; out += sec.slice(i+1, e); i = e + 1; }
+      else if(ch === "_"){ out += " "; i += 2; }
+      else if(ch === "\\"){ out += sec[i+1] || ""; i += 2; }
+      else if(ch === "["){ const j = sec.indexOf("]", i); i = j < 0 ? sec.length : j + 1; }
+      else if(ch === "#" || ch === "0" || ch === ","){
+        let j = i; while(j < sec.length && /[#0,]/.test(sec[j])) j++;
+        const intPart = sec.slice(i, j); let dec = 0;
+        if(sec[j] === "."){ let k = j + 1; while(k < sec.length && /[#0]/.test(sec[k])) k++; dec = k - j - 1; j = k; }
+        const thousands = intPart.indexOf(",") >= 0, needDigit = intPart.indexOf("0") >= 0;
+        let s = Math.abs(val).toFixed(dec); let ip = s.split(".")[0], dp = s.split(".")[1];
+        if(!needDigit && Number(ip) === 0 && dec === 0) ip = "";
+        if(thousands) ip = ip.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+        out += ip + (dp ? "." + dp : "");
+        i = j;
+      }
+      else { out += ch; i++; }
+    }
+    if(v < 0 && secs.length === 1) out = "-" + out;
+    return { text: out, red: red };
+  }
+  function fmtDate(d, fmt){
+    const sec = (fmt || "yyyy.mm.dd").split(";")[0];
+    const p = n=>("0"+n).slice(-2);
+    return sec.replace(/yyyy/g, d.getUTCFullYear()).replace(/mm/g, p(d.getUTCMonth()+1)).replace(/dd/g, p(d.getUTCDate()));
+  }
+
+  /* ---------- 테두리 ---------- */
+  const B_W = { thin:1, hair:1, dotted:1, dashed:1, dashDot:1, dashDotDot:1, medium:2, mediumDashed:2, mediumDashDot:2, mediumDashDotDot:2, slantDashDot:2, thick:3, double:3 };
+  function bPick(list){
+    let best = null;
+    list.forEach(b=>{ if(b && b.style && (!best || (B_W[b.style]||1) > (B_W[best.style]||1))) best = b; });
+    return best;
+  }
+  function bCss(wb, tc, b){
+    if(!b) return "none";
+    const w = B_W[b.style] || 1;
+    const st = /dot/i.test(b.style) ? "dotted" : /dash/i.test(b.style) ? "dashed" : b.style === "double" ? "double" : "solid";
+    return w + "px " + st + " " + (colorCss(wb, b.color, tc) || "#000");
+  }
+
+  /* ---------- 시트 그리기 ---------- */
+  function parseArea(ws){
+    let a = ws.pageSetup && ws.pageSetup.printArea; a = a ? String(a) : "";
+    a = a.split("!").pop().replace(/\$/g,"").split(",")[0];
+    const m = /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(a);
+    if(m) return { r1:Number(m[2]), c1:colNum(m[1]), r2:Number(m[4]), c2:colNum(m[3]) };
+    return { r1:1, c1:1, r2:Math.max(ws.rowCount,1), c2:Math.max(ws.columnCount,1) };
+  }
+  function bufToDataUrl(buf, ext){
+    const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf.buffer ? buf.buffer : buf);
+    let s = ""; for(let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    return "data:image/" + (ext === "jpg" ? "jpeg" : ext) + ";base64," + btoa(s);
+  }
+  function renderSheet(wb, sheetName, opts){
+    opts = opts || {};
+    const ws = wb.getWorksheet(sheetName); if(!ws) throw new Error("시트 없음: " + sheetName);
+    const tc = themeColors(wb);
+    const area = parseArea(ws);
+    const defW = (ws.properties && ws.properties.defaultColWidth) || 9, defH = (ws.properties && ws.properties.defaultRowHeight) || 16.5;
+    const colPx = {}, rowPx = {};
+    for(let c = area.c1; c <= area.c2; c++){ const col = ws.getColumn(c); colPx[c] = col.hidden ? 0 : Math.round((col.width || defW) * PX); }
+    for(let r = area.r1; r <= area.r2; r++){ const row = ws.getRow(r); rowPx[r] = row.hidden ? 0 : Math.round(Math.max(row.height || defH, (opts.minRowPt && opts.minRowPt[r]) || 0) * 96 / 72); }
+    const totalW = Object.keys(colPx).reduce((a,k)=>a+colPx[k], 0), totalH = Object.keys(rowPx).reduce((a,k)=>a+rowPx[k], 0);
+
+    const mergeAt = {}, covered = {};
+    ((ws.model && ws.model.merges) || []).forEach(rg=>{
+      const m = /^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(rg); if(!m) return;
+      const mr1 = Number(m[2]), mc1 = colNum(m[1]), mr2 = Number(m[4]), mc2 = colNum(m[3]);
+      let fr = null, fc = null;
+      for(let r = mr1; r <= mr2 && fr === null; r++) if(rowPx[r]) fr = r;
+      for(let c = mc1; c <= mc2 && fc === null; c++) if(colPx[c]) fc = c;
+      if(fr === null || fc === null) return;
+      mergeAt[fr + ":" + fc] = { r2:mr2, c2:mc2, sr:mr1, sc:mc1 };
+      for(let r = mr1; r <= mr2; r++) for(let c = mc1; c <= mc2; c++) if(r !== fr || c !== fc) covered[r + ":" + c] = true;
+    });
+    const bd = (r, c, side)=>{ const cell = ws.getCell(r, c); return cell.border ? cell.border[side] : null; };
+
+    const root = document.createElement("div");
+    root.className = "xr-root";
+    root.style.cssText = "position:absolute;left:0;top:0;background:#fff;width:" + totalW + "px;height:" + totalH + "px;font-family:" + FONT_STACK + ";color:#000;";
+    const table = document.createElement("table");
+    table.style.cssText = "border-collapse:separate;border-spacing:0;table-layout:fixed;width:" + totalW + "px;height:" + totalH + "px;";
+    const cg = document.createElement("colgroup");
+    for(let c = area.c1; c <= area.c2; c++){ if(!colPx[c]) continue; const col = document.createElement("col"); col.style.width = colPx[c] + "px"; cg.appendChild(col); }
+    table.appendChild(cg);
+    const tb = document.createElement("tbody"); table.appendChild(tb);
+
+    const shrinkers = [], overflowers = [], fitters = [];
+    const colX0 = c => { let x = 0; for(let k = area.c1; k < c; k++) x += (colPx[k] || 0); return x; };
+    const rowY0 = r => { let y = 0; for(let k = area.r1; k < r; k++) y += (rowPx[k] || 0); return y; };
+    for(let r = area.r1; r <= area.r2; r++){
+      if(!rowPx[r]) continue;
+      const tr = document.createElement("tr"); tr.style.height = rowPx[r] + "px"; tb.appendChild(tr);
+      for(let c = area.c1; c <= area.c2; c++){
+        if(!colPx[c] || covered[r + ":" + c]) continue;
+        const mg = mergeAt[r + ":" + c] || { r2:r, c2:c, sr:r, sc:c };
+        const r2 = Math.min(mg.r2, area.r2), c2 = Math.min(mg.c2, area.c2);
+        let w = 0, h = 0, rs = 0, cs = 0;
+        for(let k = c; k <= c2; k++) if(colPx[k]){ w += colPx[k]; cs++; }
+        for(let k = r; k <= r2; k++) if(rowPx[k]){ h += rowPx[k]; rs++; }
+        const cell = ws.getCell(mg.sr, mg.sc);
+        const td = document.createElement("td");
+        if(rs > 1) td.rowSpan = rs; if(cs > 1) td.colSpan = cs;
+        const rows = []; for(let k = mg.sr; k <= r2; k++) rows.push(k);
+        const cols = []; for(let k = mg.sc; k <= c2; k++) cols.push(k);
+        const eR = bPick(rows.map(k=>bd(k, c2, "right")).concat(rows.map(k=>bd(k, c2+1, "left"))));
+        const eB = bPick(cols.map(k=>bd(r2, k, "bottom")).concat(cols.map(k=>bd(r2+1, k, "top"))));
+        const eT = r === area.r1 ? bPick(cols.map(k=>bd(mg.sr, k, "top"))) : null;
+        const eL = c === area.c1 ? bPick(rows.map(k=>bd(k, mg.sc, "left"))) : null;
+        const bw = s=>{ const b = s; return b ? (B_W[b.style] || 1) : 0; };
+        const fill = cell.fill && cell.fill.type === "pattern" && cell.fill.pattern === "solid" ? colorCss(wb, cell.fill.fgColor, tc) : null;
+        td.style.cssText = "box-sizing:border-box;padding:0;overflow:hidden;width:" + w + "px;height:" + h + "px;" +
+          "border-right:" + bCss(wb, tc, eR) + ";border-bottom:" + bCss(wb, tc, eB) + ";border-top:" + bCss(wb, tc, eT) + ";border-left:" + bCss(wb, tc, eL) + ";" +
+          (fill ? "background:" + fill + ";" : "");
+
+        let v = evalCell(ws, mg.sr, mg.sc);
+        let al = cell.alignment || {};
+        if(opts.centerCell && opts.centerCell(r, c)) al = Object.assign({}, al, { horizontal:"center", vertical:"middle" });
+        const baseFont = cell.font || {};
+        const inner = document.createElement("div");
+        const innerH = h - bw(eB) - bw(eT), innerW = w - bw(eR) - bw(eL);
+        const vmap = { top:"flex-start", middle:"center", center:"center", bottom:"flex-end", distributed:"center", justify:"flex-start" };
+        inner.style.cssText = "box-sizing:border-box;width:" + innerW + "px;height:" + innerH + "px;overflow:hidden;display:flex;align-items:" + (vmap[al.vertical] || "flex-end") + ";";
+        const txt = document.createElement("div");
+        const isNum = typeof v === "number";
+        let ha = al.horizontal; if(!ha || ha === "general") ha = isNum ? "right" : "left";
+        if(ha === "centerContinuous" || ha === "distributed") ha = "center";
+        const indentPx = (al.indent || 0) * 9;
+        txt.style.cssText = "box-sizing:border-box;width:100%;min-width:0;text-align:" + (ha === "fill" || ha === "justify" ? "left" : ha) + ";padding:0 " + (ha === "right" ? 2 + indentPx : 2) + "px 0 " + (ha === "left" ? 2 + indentPx : 2) + "px;line-height:1.2;" +
+          "white-space:" + (al.wrapText ? "pre-wrap" : "pre") + ";" + (al.wrapText ? "word-break:keep-all;overflow-wrap:anywhere;" : "overflow:hidden;");
+        const addRun = (text, font, redNeg)=>{
+          const sp = document.createElement("span"); sp.textContent = text;
+          const f = font || {}; const st = [];
+          const size = f.size || baseFont.size || 11; st.push("font-size:" + (size * 96 / 72) + "px");
+          if(f.bold !== undefined ? f.bold : baseFont.bold) st.push("font-weight:700");
+          if(f.italic !== undefined ? f.italic : baseFont.italic) st.push("font-style:italic");
+          const ul = f.underline !== undefined ? f.underline : baseFont.underline, sk = f.strike !== undefined ? f.strike : baseFont.strike;
+          if(ul || sk) st.push("text-decoration:" + (ul ? "underline " : "") + (sk ? "line-through" : ""));
+          const col = colorCss(wb, f.color || baseFont.color, tc) || "#000"; st.push("color:" + (redNeg ? "#f00" : col));
+          sp.style.cssText = st.join(";");
+          txt.appendChild(sp); return sp;
+        };
+        let lastSpan = null;
+        if(v && typeof v === "object" && v.richText){
+          v.richText.forEach(run=>{ lastSpan = addRun(run.text, Object.assign({}, run.font), false); });
+        } else if(v instanceof Date){
+          lastSpan = addRun(fmtDate(v, cell.numFmt), null, false);
+        } else if(!isBlank(v) && !(typeof v === "object")){
+          let text = String(v), red = false;
+          if(typeof v === "number"){ const f = fmtNumber(v, cell.numFmt); if(typeof f === "string") text = f; else { text = f.text; red = f.red; } }
+          lastSpan = addRun(text, null, red);
+        }
+        if(al.shrinkToFit && lastSpan) shrinkers.push({ txt: txt, td: inner });
+        else if(lastSpan && opts.fitRows && opts.fitRows[r]) fitters.push({ txt: txt, inner: inner, wrap: !!al.wrapText, hasNewline: /\n/.test(txt.textContent), len: txt.textContent.length });
+        if(!al.wrapText && !al.shrinkToFit && lastSpan && mg.r2 === r && mg.c2 === c){
+          const nb = (ha === "right") ? (c > area.c1 ? evalCell(ws, r, c - 1) : "x") : (ha === "center") ? "" : evalCell(ws, r, c + 1);
+          const nb2 = (ha === "center") ? (c > area.c1 ? evalCell(ws, r, c - 1) : "x") : "";
+          const nb3 = (ha === "center") ? evalCell(ws, r, c + 1) : "";
+          if(isBlank(nb) && isBlank(nb2) && isBlank(nb3)) overflowers.push({ txt: txt, inner: inner, x: colX0(c), y: rowY0(r), w: w, h: h, ha: ha, va: vmap[al.vertical] || "flex-end" });
+        }
+        inner.appendChild(txt); td.appendChild(inner); tr.appendChild(td);
+      }
+    }
+    root.appendChild(table);
+
+    let imgs = [];
+    try{ imgs = ws.getImages() || []; }catch(e){}
+    const colX = c => { let x = 0; for(let k = area.c1; k < c; k++) x += (colPx[k] || (k > area.c2 ? Math.round(defW*PX) : 0)); return x; };
+    const rowY = r => { let y = 0; for(let k = area.r1; k < r; k++) y += (rowPx[k] || 0); return y; };
+    imgs.forEach(im=>{
+      try{
+        const med = (wb.model.media || []).find(m=>m.index === im.imageId) || wb.getImage(im.imageId);
+        if(!med || !med.buffer) return;
+        const tl = im.range.tl, br = im.range.br;
+        const x = colX(tl.nativeCol + 1) + tl.nativeColOff / 9525, y = rowY(tl.nativeRow + 1) + tl.nativeRowOff / 9525;
+        let w, h;
+        if(br){ w = colX(br.nativeCol + 1) + br.nativeColOff / 9525 - x; h = rowY(br.nativeRow + 1) + br.nativeRowOff / 9525 - y; }
+        else if(im.range.ext){ w = im.range.ext.width; h = im.range.ext.height; }
+        else return;
+        const el = document.createElement("img"); el.src = bufToDataUrl(med.buffer, med.extension || "png");
+        el.style.cssText = "position:absolute;left:" + x + "px;top:" + y + "px;width:" + w + "px;height:" + h + "px;";
+        root.appendChild(el);
+      }catch(e){ console.warn("그림 배치 실패", e); }
+    });
+    return { root: root, width: totalW, height: totalH, shrinkers: shrinkers, overflowers: overflowers, fitters: fitters, totalW: totalW };
+  }
+  function afterAttach(res){
+    res.shrinkers.forEach(s=>{
+      const sp = s.txt.querySelectorAll("span"); let guard = 0;
+      while(s.txt.scrollWidth > s.td.clientWidth + 1 && guard++ < 30){
+        sp.forEach(x=>{ const fs = parseFloat(x.style.fontSize); if(fs > 6) x.style.fontSize = (fs - .5) + "px"; });
+      }
+    });
+  }
+  function afterAttach2(res){
+    afterAttach(res);
+    res.overflowers.forEach(o=>{
+      if(o.txt.scrollWidth <= o.inner.clientWidth + 1) return;
+      const ov = document.createElement("div");
+      const st = "position:absolute;top:" + o.y + "px;height:" + o.h + "px;display:flex;align-items:" + o.va + ";white-space:pre;line-height:1.2;";
+      if(o.ha === "right") ov.style.cssText = st + "right:" + (res.totalW - o.x - o.w + 2) + "px;";
+      else if(o.ha === "center") ov.style.cssText = st + "left:" + o.x + "px;width:" + o.w + "px;justify-content:center;";
+      else ov.style.cssText = st + "left:" + (o.x + 2) + "px;";
+      while(o.txt.firstChild){ const ch = o.txt.firstChild; ch.style.flexShrink = "0"; ov.appendChild(ch); }
+      res.root.appendChild(ov);
+    });
+    res.fitters.forEach(f=>{
+      const spans = Array.prototype.slice.call(f.txt.querySelectorAll("span")); if(!spans.length) return;
+      const orig = spans.map(x=>parseFloat(x.style.fontSize));
+      const over = ()=> f.txt.getBoundingClientRect().height > f.inner.clientHeight + 1 || f.txt.scrollWidth > f.inner.clientWidth + 1;
+      if(!over()) return;
+      const setScale = k=>spans.forEach((x,i)=>{ x.style.fontSize = (orig[i] * k) + "px"; });
+      if(f.wrap && !f.hasNewline && f.len <= 24){
+        f.txt.style.whiteSpace = "pre";
+        const textW = ()=> spans.reduce((a, x)=>a + x.getBoundingClientRect().width, 0);
+        for(let k = 1; k >= 0.69; k -= 0.05){ setScale(k); if(textW() <= f.inner.clientWidth - 8) return; }
+        f.txt.style.whiteSpace = "pre-wrap"; setScale(1);
+      }
+      for(let k = 1; k >= 0.5; k -= 0.05){ setScale(k); if(!over()) return; }
+    });
+  }
+  window.__wpXlsxRender = { renderSheet: renderSheet, afterAttach: afterAttach2, evalCell: evalCell };
 })();
 </script>
 </body>
