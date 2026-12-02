@@ -72,10 +72,10 @@ textarea.pv-etc-input,textarea.master-item-input,textarea.af-item{min-height:48p
 .badge{display:inline-block;background:#eef2f8;color:var(--ink-soft);border-radius:6px;padding:2px 8px;font-size:11px;margin-left:6px;}
 .col-alias{width:100%;}
 .sheettabs{display:flex;gap:4px;margin-bottom:0;border-bottom:2px solid var(--line);}
-.sheettab:first-child{border-left:none;border-radius:0 8px 0 0;}
+
 .sheettab{background:#e4e9f1;color:var(--ink-soft);border:1px solid var(--line);border-bottom:none;border-radius:8px 8px 0 0;padding:10px 20px;font-size:13px;font-weight:600;cursor:pointer;}
 .sheettab.active{background:var(--panel);color:var(--ink);position:relative;top:2px;}
-.sheetpanel{background:var(--panel);border:1px solid var(--line);border-top:none;border-left:none;border-right:none;border-radius:0;padding:16px 16px 16px 0;margin-bottom:20px;width:fit-content;min-width:100%;}
+.sheetpanel{background:var(--panel);border:1px solid var(--line);border-top:none;border-left:none;border-right:none;border-radius:0;padding:16px;margin-bottom:20px;width:fit-content;min-width:100%;}
 .sheetpanel .card{border:1px solid var(--line);}
 .summary-premium-row{display:flex;gap:16px;margin-bottom:20px;}
 .summary-premium-box{flex:1;border:1px solid var(--line);border-radius:10px;padding:16px 18px;text-align:center;background:#f8fafc;}
@@ -84,15 +84,16 @@ textarea.pv-etc-input,textarea.master-item-input,textarea.af-item{min-height:48p
 .summary-premium-box.diff .val.up{color:#c0392b;}
 .summary-premium-box.diff .val.down{color:#1e7e50;}
 .summary-groups{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
-.page-wrap{max-width:none;margin:0;padding:18px 18px 56px 0;}
+.page-wrap{max-width:none;margin:0;padding:18px 18px 56px;}
 /* 옆으로 스크롤해도 상단바와 표 위쪽(탭·업로드칸·버튼)이 화면에 그대로 따라오게 한다.
    (표가 화면보다 넓어지면 sticky 만으로는 따라오지 못해 상단바는 fixed 로 띄운다) */
 .navbar{position:fixed;top:0;left:0;right:0;width:auto;}
 .page-wrap{width:fit-content;min-width:100%;}
-.follow-x{position:sticky;left:0;z-index:4;}
-.page-wrap > .follow-x{width:calc(100vw - 18px);}
-.sheetpanel > .follow-x{width:calc(100vw - 34px);}
-.card > .follow-x{width:calc(100vw - 66px);}
+.follow-x{position:sticky;z-index:4;}
+/* 왼쪽 여백만큼 띄운 자리에 붙어 있게 한다 (바깥 여백 18 / 패널 16 / 카드 16) */
+.page-wrap > .follow-x{left:18px;width:calc(100vw - 36px);}
+.sheetpanel > .follow-x{left:34px;width:calc(100vw - 68px);}
+.card > .follow-x{left:50px;width:calc(100vw - 100px);}
 .sheet-head > .head-right{padding-right:6px;}
 @media (max-width:900px){.summary-groups{grid-template-columns:1fr;}}
 
@@ -100,7 +101,9 @@ textarea.pv-etc-input,textarea.master-item-input,textarea.af-item{min-height:48p
 @media (max-width:640px){
   body{padding:0;}
   .page-wrap{padding:12px 10px 44px;}
-  /* 휴대폰에서는 페이지 전체가 옆으로 밀리지 않도록, 표만 자기 칸 안에서 옆으로 넘긴다 */
+  /* 휴대폰에서는 예전처럼 -- 고정(따라오기) 방식은 모두 끄고, 표만 자기 칸 안에서 옆으로 넘긴다 */
+  .navbar{position:sticky;top:0;right:auto;}
+  body{padding-top:0 !important;}
   .page-wrap{width:auto;min-width:0;}
   .sheetpanel{width:auto;min-width:0;}
   .scrollwrap{overflow:auto;}
@@ -1631,8 +1634,11 @@ function applyKeptUI(){
 function syncNavSpacer(){
   const nav = document.querySelector(".navbar");
   if(!nav) return;
-  document.body.style.paddingTop = nav.offsetHeight + "px";
+  // 휴대폰에서는 상단바를 띄우지 않으므로 여백도 주지 않는다
+  const fixed = getComputedStyle(nav).position === "fixed";
+  document.body.style.paddingTop = fixed ? (nav.offsetHeight + "px") : "";
 }
+function isNarrowScreen(){ return window.matchMedia("(max-width:640px)").matches; }
 if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", syncNavSpacer);
 else syncNavSpacer();
 setTimeout(syncNavSpacer, 300);
@@ -1644,6 +1650,13 @@ function applyStickyMeta(table){
   function run(){
     // 탭이 숨겨져 있으면 높이를 잴 수 없어 엉뚱한 값이 들어간다 -- 보일 때만 계산한다
     if(!table.offsetParent && table.getBoundingClientRect().height === 0) return;
+    // 휴대폰에서는 줄 고정을 쓰지 않는다 (예전 화면 그대로)
+    if(isNarrowScreen()){
+      table.querySelectorAll("th,td").forEach(td=>{
+        if(td.style.position === "sticky" && td.style.top){ td.style.position = ""; td.style.top = ""; td.style.zIndex = ""; td.style.borderBottom = ""; }
+      });
+      return;
+    }
     const nav = document.querySelector(".navbar");
     let acc = nav ? nav.getBoundingClientRect().height : 0;
     const rows = [];
