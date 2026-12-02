@@ -90,11 +90,13 @@
     pointsLine.textContent = '보유 크레딧: ' + (profile.points || 0) + ' 크레딧';
     pointsLine.style.display = 'block';
 
-    document.getElementById('historyBadge').textContent = '1회 ' + costs.history + '크레딧';
+    // 차감값이 0이면(무료 배포 기간 등) 숫자 대신 "무료"로 보여준다
+    const costBadge = (n)=> Number(n) > 0 ? ('1회 ' + n + '크레딧') : '무료';
+    document.getElementById('historyBadge').textContent = costBadge(costs.history);
     document.getElementById('historyBadge').style.display = 'inline-block';
-    document.getElementById('coverageBadge').textContent = '1회 ' + costs.coverage + '크레딧';
+    document.getElementById('coverageBadge').textContent = costBadge(costs.coverage);
     document.getElementById('coverageBadge').style.display = 'inline-block';
-    document.getElementById('familyCoverageBadge').textContent = '1회 ' + costs.family_coverage + '크레딧';
+    document.getElementById('familyCoverageBadge').textContent = costBadge(costs.family_coverage);
     document.getElementById('familyCoverageBadge').style.display = 'inline-block';
   }
   // 크레딧이 부족해도 도구 페이지에는 들어갈 수 있습니다 (실제 실행 시에만 차감/확인).
@@ -149,6 +151,88 @@ document.getElementById('logoutLink').addEventListener('click', async (e)=>{
   e.preventDefault();
   await logout();
 });
+</script>
+<!-- ===== 12월 무료 이벤트 안내 (2026-12-31 까지만 표시) ===== -->
+<style>
+  .promo-banner{
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    margin:0 0 20px;padding:13px 16px;border-radius:12px;
+    background:linear-gradient(90deg,#0f2545,#1f3f74);color:#fff;
+    font-size:13.5px;line-height:1.7;
+  }
+  .promo-banner b{color:#ffd591;}
+  .promo-modal-body p{margin:0 0 8px;font-size:14px;line-height:1.8;color:var(--ink);}
+  .promo-modal-body .big{font-size:16px;font-weight:800;color:var(--navy-900);}
+  .promo-modal-body .period{
+    margin:14px 0 2px;padding:11px 13px;border-radius:9px;
+    background:#f7f9fc;border:1px solid var(--line);font-size:13.5px;color:#424c5e;
+  }
+  .promo-modal-btns{display:flex;gap:8px;margin-top:18px;}
+  .promo-modal-btns button{
+    flex:1;padding:11px;border-radius:9px;font-size:14px;font-weight:700;cursor:pointer;
+    border:1px solid var(--line);background:#fff;color:#4e5968;font-family:inherit;
+  }
+  .promo-modal-btns button.go{background:var(--navy-900);border-color:var(--navy-900);color:#fff;}
+  @media (max-width:640px){
+    .promo-banner{font-size:12.5px;padding:11px 12px;margin-bottom:14px;}
+  }
+</style>
+<script>
+(function(){
+  var END = new Date("2026-12-31T23:59:59+09:00");   // 이 시각이 지나면 자동으로 사라진다
+  var KEY = "wpPromo202612";
+  if(new Date() > END) return;
+
+  function addBanner(){
+    if(document.getElementById("wpPromoBanner")) return;
+    var h1 = document.querySelector(".dash-wrap h1");
+    if(!h1) return;
+    var box = document.createElement("div");
+    box.id = "wpPromoBanner";
+    box.className = "promo-banner";
+    box.innerHTML = '<span>🎁</span><span><b>12월 무료 배포 진행 중</b> — 12월 31일까지 보장분석표·병력정리·가족보장분석을 <b>크레딧 차감 없이</b> 이용하실 수 있습니다.</span>';
+    var anchor = h1;
+    var nx = h1.nextElementSibling;
+    while(nx && nx.tagName === "P"){ anchor = nx; nx = nx.nextElementSibling; }
+    if(anchor.parentNode) anchor.parentNode.insertBefore(box, anchor.nextSibling);
+  }
+
+  function today(){
+    var d = new Date();
+    return d.getFullYear() + "-" + (d.getMonth()+1) + "-" + d.getDate();
+  }
+  function seenToday(){
+    try { return localStorage.getItem(KEY) === today(); } catch(e){ return false; }
+  }
+  function markSeen(){
+    try { localStorage.setItem(KEY, today()); } catch(e){}
+  }
+
+  function showModal(){
+    if(seenToday()) return;
+    var bg = document.createElement("div");
+    bg.className = "modal-overlay";
+    bg.innerHTML =
+      '<div class="modal-card" style="max-width:400px;">' +
+        '<div class="modal-header"><h2>🎁 12월 무료 배포 안내</h2></div>' +
+        '<div class="modal-body promo-modal-body">' +
+          '<p class="big">12월 한 달 동안 모든 기능을 무료로 쓰실 수 있습니다.</p>' +
+          '<p>보장분석표 · 병력정리 · 가족보장분석 모두 크레딧이 차감되지 않습니다.</p>' +
+          '<div class="period">진행 기간 : <b>12월 1일 ~ 12월 31일</b></div>' +
+          '<div class="promo-modal-btns"><button type="button" class="go" id="wpPromoOk">확인</button></div>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(bg);
+    function close(){ markSeen(); if(bg.parentNode) bg.parentNode.removeChild(bg); }
+    bg.querySelector("#wpPromoOk").addEventListener("click", close);
+    bg.addEventListener("click", function(e){ if(e.target === bg) close(); });
+  }
+
+  function boot(){ addBanner(); showModal(); }
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+  setTimeout(addBanner, 1200);
+})();
 </script>
 </body>
 </html>

@@ -97,7 +97,6 @@ textarea.pv-etc-input,textarea.master-item-input,textarea.af-item{min-height:80p
   .scrollwrap{max-height:62vh;}
   table.preview{font-size:11px;}
   table.preview th,table.preview td{padding:4px 5px;}
-  #resumeDropZone{padding:9px 10px;}
   .status{font-size:12px;}
 }
 .summary-group{border:1px solid var(--line);border-radius:10px;overflow:hidden;}
@@ -114,8 +113,20 @@ table.summary-table thead td{font-weight:700;background:#f2f4f8;color:var(--ink-
 #diffTable td.grouplabel{color:var(--ink-soft);font-size:11.5px;}
 [data-gridrow].range-selected{background:#cfe3ff !important;}
 .undo-delete-btn{white-space:nowrap;}
-#resumeDropZone{transition:border-color .15s,background .15s;}
+#resumeDropZone{
+  border:2px dashed #c3cedd;border-radius:12px;padding:20px 18px;background:#fafbfd;
+  text-align:center;transition:border-color .15s,background .15s;
+}
 #resumeDropZone.drop-hover{border-color:var(--ink);background:#eef2f8;}
+#resumeDropZone .smart-ico{font-size:26px;line-height:1;margin-bottom:8px;}
+#resumeDropZone .smart-main{font-size:14px;font-weight:600;color:var(--ink);}
+#resumeDropZone .smart-main button{margin-left:6px;padding:7px 14px;}
+#resumeDropZone .smart-help{margin-top:7px;font-size:12px;color:var(--ink-soft);line-height:1.7;}
+@media (max-width:640px){
+  #resumeDropZone{padding:16px 12px;}
+  #resumeDropZone .smart-help{display:none;}
+  #resumeDropZone .smart-main{font-size:13px;}
+}
 </style>
 </head>
 <body>
@@ -126,7 +137,7 @@ table.summary-table thead td{font-weight:700;background:#f2f4f8;color:var(--ink-
 <div class="page-wrap">
 
 <h1>보장분석표</h1>
-<div class="sub">원본 엑셀처럼 아래 탭에서 시트를 골라 볼 수 있습니다: 보장분석표(전) / 보장분석표(후) / 종합비교 / 보장차이 / 마스터.</div>
+<div class="sub">원본 엑셀처럼 아래 탭에서 시트를 골라 볼 수 있습니다: 보장분석표(전) / 보장분석표(후) / 종합비교 / 보장차이 / 승환계약 / 마스터.</div>
 <div id="creditNotice" class="credit-notice" style="display:none;"></div>
 <div id="creditConfirmOverlay" class="modal-overlay" style="display:none;">
   <div class="modal-card" style="max-width:400px;">
@@ -176,15 +187,25 @@ table.summary-table thead td{font-weight:700;background:#f2f4f8;color:var(--ink-
   <button class="sheettab" data-sheet="after">보장분석표(후)</button>
   <button class="sheettab" data-sheet="summary">종합비교</button>
   <button class="sheettab" data-sheet="diff">보장차이</button>
+  <button class="sheettab" data-sheet="switch">승환계약</button>
   <button class="sheettab" data-sheet="master">마스터</button>
 </div>
 
 <!-- ============================== 시트: 보장분석표(전) ============================== -->
 <div id="sheet-before" class="sheetpanel">
   <div class="card">
-    <div class="row">
-      <input type="file" id="fileInput" accept=".pdf,.xlsx,.xlsm">
-      <button id="runBtn" disabled>가져오기 실행</button>
+    <input type="file" id="fileInput" accept=".pdf,.xlsx,.xlsm" style="display:none;">
+    <button type="button" id="runBtn" disabled style="display:none;">가져오기 실행</button>
+
+    <div id="resumeDropZone">
+      <input type="file" id="resumeFileInput" accept=".pdf,.xlsx,.xlsm" style="display:none;">
+      <div class="smart-ico">📥</div>
+      <div class="smart-main">파일을 여기에 끌어다 놓거나 <button type="button" id="resumeUploadBtn" class="secondary">파일 선택</button></div>
+      <div class="smart-help">보험 증권 PDF · 엑셀을 올리면 상품을 자동으로 읽어오고, 예전에 내려받은 보장분석표 엑셀을 올리면 그대로 이어서 수정합니다. 무엇을 올리셨는지는 알아서 구분합니다.</div>
+      <div class="status" id="resumeStatus" style="margin:6px 0 0;"></div>
+    </div>
+
+    <div class="row" style="margin-top:12px;">
       <button id="dlBtn" class="secondary" disabled>전체 다운로드</button>
     </div>
     <div class="row" style="margin-top:12px;gap:10px;">
@@ -192,12 +213,7 @@ table.summary-table thead td{font-weight:700;background:#f2f4f8;color:var(--ink-
       <input type="text" id="customerNameInput" placeholder="예: 홍길동" style="flex:1;min-width:180px;">
     </div>
     <div class="sub" style="margin:8px 0 0;font-size:12px;">고객명은 엑셀 표지·저장 파일명·종합비교 제목에 쓰입니다. 파일을 불러오면 자동으로 채워지고, 여기서 직접 고칠 수 있습니다. 가입된 보험이 없어 불러올 파일이 없으면 표에 바로 적으시면 됩니다. 칸이 모자라면 "상품 열 추가"를 누르세요.</div>
-    <div class="status" id="status">파일을 선택하세요. (PDF 또는 .xlsx/.xlsm)</div>
-    <div id="resumeDropZone" class="row" style="margin-top:10px;border:1px dashed var(--line);border-radius:8px;padding:10px 12px;background:#fafbfd;">
-      <input type="file" id="resumeFileInput" accept=".xlsx" style="display:none;">
-      <button type="button" id="resumeUploadBtn" class="secondary">📂 이전 보장분석표 불러오기 (이어서 수정)</button>
-      <div class="status" id="resumeStatus" style="margin:0;">예전에 내려받은 .xlsx를 올리면 이어서 수정할 수 있습니다.</div>
-    </div>
+    <div class="status" id="status"></div>
   </div>
 
   <div class="card" id="previewCard" style="display:none;">
@@ -250,6 +266,23 @@ table.summary-table thead td{font-weight:700;background:#f2f4f8;color:var(--ink-
     <h2 style="margin-top:0;">보장 차이 (전 → 후)</h2>
     <div class="sub" style="margin-bottom:16px;">항목별로 보장분석표(전)과 (후)의 합계를 비교합니다. 후가 전보다 늘어난 항목은 빨간색, 줄어든 항목은 초록색으로 표시됩니다. (국내 증시 표기 관례와 동일)</div>
     <div class="scrollwrap"><table class="grid" id="diffTable"></table></div>
+  </div>
+</div>
+
+<!-- ============================== 시트: 승환계약 ============================== -->
+<div id="sheet-switch" class="sheetpanel" style="display:none;">
+  <div class="card">
+    <div class="row" style="justify-content:space-between;">
+      <div><strong>승환계약 정리</strong> <span class="badge" id="switchCount">0건</span></div>
+      <div class="row" style="gap:8px;">
+        <button type="button" class="secondary" id="switchResetBtn">↻ 다시 만들기</button>
+        <button type="button" id="switchCopyBtn">📋 전체 복사</button>
+      </div>
+    </div>
+    <div class="sub" style="margin:8px 0 0;font-size:12px;">보장분석표(전)에서 <b>"유지"로 표시하지 않은 상품</b>(= 해지하고 새로 가입할 건)만 자동으로 모읍니다. (전)에서 유지/해지를 바꾸면 여기도 바로 반영되고, 아래 칸은 직접 고쳐 쓴 다음 복사하셔도 됩니다.</div>
+    <div class="status" id="switchEmpty" style="display:none;">해지 예정으로 잡힌 상품이 없습니다. 보장분석표(전) 탭에서 상품을 적거나 "유지"를 해제해주세요.</div>
+    <textarea id="switchText" spellcheck="false" style="width:100%;min-height:320px;margin-top:10px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;font-family:inherit;font-size:13.5px;line-height:1.9;background:#fff;color:var(--ink);"></textarea>
+    <div class="status" id="switchCopyMsg" style="margin-top:6px;min-height:18px;"></div>
   </div>
 </div>
 
@@ -1083,6 +1116,8 @@ function updateDlBtnLabel(){
       dlBtn.textContent = "전체 다운로드";
     } else if(currentJobId){
       dlBtn.textContent = "전체 다운로드 기존파일 차감없음";
+    } else if(coverageCost <= 0){
+      dlBtn.textContent = "전체 다운로드 (무료)";
     } else {
       dlBtn.textContent = "전체 다운로드 " + coverageCost.toLocaleString() + "크레딧 차감";
     }
@@ -1101,6 +1136,9 @@ function updateCreditNotice(){
   } else if(currentJobId){
     box.className = "credit-notice free";
     box.innerHTML = '<span>✅</span><span><b>기존에 올렸던 내용이라 차감 없이 진행합니다.</b> 수정 후 몇 번을 내려받아도 추가 차감이 없습니다.</span>';
+  } else if(coverageCost <= 0){
+    box.className = "credit-notice free";
+    box.innerHTML = '<span>🎁</span><span><b>지금은 무료 배포 기간이라 크레딧이 차감되지 않습니다.</b></span>';
   } else {
     box.className = "credit-notice";
     box.innerHTML = '<span>💳</span><span>이 기능은 <b>전체 다운로드 시 ' + coverageCost.toLocaleString() + '크레딧이 차감됩니다</b>. 업로드와 편집은 무료이며, 엑셀을 실제로 저장할 때만 차감됩니다.</span>';
@@ -1111,14 +1149,16 @@ function updateCreditNotice(){
 function openCreditConfirm(onYes){
   const overlay = document.getElementById("creditConfirmOverlay");
   if(!overlay){ onYes(); return; }
-  const free = freeUnlimited || !!currentJobId;
+  const free = freeUnlimited || !!currentJobId || coverageCost <= 0;
   const bal  = (typeof getCreditBalance === "function") ? getCreditBalance() : null;
   const n    = coverageCost;
 
   document.getElementById("creditConfirmText").innerHTML = free
     ? (freeUnlimited
         ? '<span class="nofee">관리자·골드 회원이라 차감 없이 진행합니다.</span>'
-        : '<span class="nofee">기존에 올렸던 내용이라 차감 없이 진행합니다.</span>')
+        : (currentJobId
+            ? '<span class="nofee">기존에 올렸던 내용이라 차감 없이 진행합니다.</span>'
+            : '<span class="nofee">무료 배포 기간이라 차감 없이 진행합니다.</span>'))
     : '이 파일을 내려받으면 <span class="amt">' + n.toLocaleString() + '크레딧</span>이 차감됩니다.';
 
   const calc = document.getElementById("creditConfirmCalc");
@@ -1248,6 +1288,7 @@ customerNameInput.addEventListener("input", ()=>{
   if(!lastResult) return; // 아직 표가 없으면 "상품 직접 추가"를 누를 때 이 값이 쓰인다
   lastResult.customerName = customerNameInput.value;
   renderSummarySheet(); // 종합비교 제목("OOO님 보장 분석표")도 같이 갱신
+  if(typeof renderSwitchSheet === "function") renderSwitchSheet();
 });
 manualAddBtn.addEventListener("click", ()=>{
   if(!lastResult){
@@ -1407,11 +1448,51 @@ async function loadResumeFile(file){
   }
 }
 
+/* 올린 파일이 무엇인지 보고 알아서 처리한다.
+   - PDF / 보험사 엑셀  -> 상품을 읽어오는 "가져오기"를 바로 실행
+   - With Partners 보장분석표 엑셀 -> 예전처럼 "이어서 수정"으로 불러오기 */
+function runImportNow(file){
+  try{
+    const dt = new DataTransfer(); dt.items.add(file);
+    fileInput.files = dt.files;
+  }catch(e){
+    resumeStatus.className = "status err";
+    resumeStatus.textContent = "파일을 읽지 못했습니다: " + (e && e.message ? e.message : e);
+    return;
+  }
+  resumeStatus.className = "status";
+  resumeStatus.textContent = file.name + " 처리 중...";
+  runBtn.disabled = false;
+  runBtn.click();
+}
+async function isWithPartnersWorkbook(file){
+  try{
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await file.arrayBuffer());
+    return !!(wb.getWorksheet("_wp_job") || wb.getWorksheet("_wp_kept") ||
+              wb.getWorksheet("보장분석표(전)") || wb.getWorksheet("보장분석표(후)"));
+  }catch(e){ return false; }
+}
+async function smartLoadFile(file){
+  if(!file) return;
+  const name = String(file.name || "").toLowerCase();
+  if(!/\.(pdf|xlsx|xlsm)$/.test(name)){
+    resumeStatus.className = "status err";
+    resumeStatus.textContent = "PDF 또는 엑셀(.xlsx, .xlsm) 파일만 올릴 수 있습니다.";
+    return;
+  }
+  if(name.endsWith(".pdf")){ runImportNow(file); return; }
+  resumeStatus.className = "status";
+  resumeStatus.textContent = "파일을 확인하는 중...";
+  if(await isWithPartnersWorkbook(file)) loadResumeFile(file);
+  else runImportNow(file);
+}
+
 resumeUploadBtn.addEventListener("click", ()=> resumeFileInput.click());
 resumeFileInput.addEventListener("change", ()=>{
   const file = resumeFileInput.files[0];
   resumeFileInput.value = ""; // 같은 파일을 다시 골라도 change 이벤트가 뜨도록 초기화
-  loadResumeFile(file);
+  smartLoadFile(file);
 });
 
 // 처음 분석용 파일 선택(fileInput)처럼, 이 영역에도 파일을 그냥 끌어다 놓을 수 있게 한다.
@@ -1430,7 +1511,7 @@ resumeFileInput.addEventListener("change", ()=>{
 });
 resumeDropZone.addEventListener("drop", (e)=>{
   const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-  if(file) loadResumeFile(file);
+  if(file) smartLoadFile(file);
 });
 
 // 원본 서식지 D7의 SUMPRODUCT(--IFERROR(VALUE(SUBSTITUTE(...,"원","")),0)) 수식과
@@ -1480,6 +1561,7 @@ function applyKeptUI(){
     btn.classList.toggle("active-keep", kept);
     btn.classList.toggle("secondary", !kept);
   });
+  if(typeof renderSwitchSheet === "function") renderSwitchSheet();
 }
 
 function renderPreview(result){
@@ -1589,6 +1671,8 @@ function renderPreview(result){
       c.textTags = etcLines;
     });
   });
+
+  if(typeof renderSwitchSheet === "function") renderSwitchSheet();
 }
 
 // 보험료 문자열("50,000원", "50000" 등)을 원본 서식이 기대하는 순수 숫자로 변환.
@@ -2076,10 +2160,14 @@ dlBtn.addEventListener("click", async ()=>{
       if(!currentJobId){
         const newJobId = await createCoverageJob();
         if(!newJobId){
-          alert("크레딧 차감에 실패했습니다. 크레딧이 부족하거나 승인 상태를 확인해주세요. (엑셀은 생성되지 않았습니다)");
-          return;
+          // 무료 배포 기간(차감 0)에는 서버가 작업 발급을 거절하더라도 다운로드는 그대로 진행한다
+          if(coverageCost > 0){
+            alert("크레딧 차감에 실패했습니다. 크레딧이 부족하거나 승인 상태를 확인해주세요. (엑셀은 생성되지 않았습니다)");
+            return;
+          }
+        } else {
+          currentJobId = newJobId;
         }
-        currentJobId = newJobId;
       } else {
         await touchCoverageJob(currentJobId);
       }
@@ -2943,6 +3031,101 @@ document.getElementById("addColBtn").addEventListener("click", ()=>{
 /* =========================================================================
    시트 탭 전환 (엑셀 시트 탭처럼 보장분석표(전)/(후)/마스터를 선택해서 봄)
    ========================================================================= */
+/* =========================================================================
+   승환계약 -- 보장분석표(전)에서 "유지"하지 않은(=해지 예정) 상품만 모아
+   정해진 문구로 정리해 준다. 담보는 한 가지만 적는다:
+   골절 -> 깁스 -> 화상 순으로 먼저 찾고, 셋 다 없으면 표의 위에서 아래로
+   가장 먼저 가입되어 있는 담보를 쓴다.
+   ========================================================================= */
+const SWITCH_PRIORITY_ROWS = [43, 44, 42]; // 골절 진단비 / 깁스 치료비 / 화상 진단비
+const SWITCH_META_FIELDS = ["insurer","productName","duration","term","premium","holder"];
+let switchLastGenerated = "";
+
+function switchNum(v){
+  if(v === null || v === undefined) return 0;
+  const n = Number(String(v).replace(/[,\s]/g, ""));
+  return Number.isFinite(n) ? n : 0;
+}
+function switchAmountText(v){
+  const n = switchNum(v);
+  return n ? n.toLocaleString() + "만원" : String(v == null ? "" : v).trim();
+}
+// 이 상품에서 적어줄 담보 한 가지를 고른다. [행번호, 값] 또는 null
+function switchPickClause(col){
+  const amounts = col.amounts || {};
+  const has = r => switchNum(amounts[r]) > 0;
+  for(const r of SWITCH_PRIORITY_ROWS){ if(has(r)) return [r, amounts[r]]; }
+  for(const [r] of ROW_DEFS){
+    if(TEXT_ROWS.has(r)) continue;
+    if(has(r)) return [r, amounts[r]];
+  }
+  return null;
+}
+function switchHasContent(col){
+  const h = col.header || {};
+  if(SWITCH_META_FIELDS.some(k => String(h[k] == null ? "" : h[k]).trim())) return true;
+  const amounts = col.amounts || {};
+  return Object.keys(amounts).some(r => switchNum(amounts[r]) > 0);
+}
+function switchBuildBlocks(){
+  if(!lastResult || !Array.isArray(lastResult.columns)) return [];
+  const name = String(lastResult.customerName || "").trim();
+  const out = [];
+  lastResult.columns.forEach(c=>{
+    if(!c || c.kept) return;          // "유지"는 그대로 두는 계약이므로 제외
+    if(!switchHasContent(c)) return;  // 아무것도 안 적힌 빈 열은 건너뛴다
+    const h = c.header || {};
+    const picked = switchPickClause(c);
+    out.push([
+      "✔️회사명 : " + String(h.insurer || "").trim(),
+      "상품명 : " + String(h.productName || "").trim(),
+      "피보험자 : " + name,
+      "납기 : " + String(h.term || "").trim(),
+      "기간 : " + String(h.duration || "").trim(),
+      "담보 : " + (picked ? (rowLabel(picked[0]) + " " + switchAmountText(picked[1])).trim() : "")
+    ].join("\n"));
+  });
+  return out;
+}
+// force=true 이면 사용자가 손으로 고친 내용을 버리고 새로 만든다.
+function renderSwitchSheet(force){
+  const ta = document.getElementById("switchText");
+  if(!ta) return;
+  const blocks = switchBuildBlocks();
+  const text = blocks.join("\n\n");
+  const untouched = (ta.value === switchLastGenerated) || !ta.value.trim();
+  if(force || untouched) ta.value = text;
+  switchLastGenerated = text;
+
+  const badge = document.getElementById("switchCount");
+  if(badge) badge.textContent = blocks.length + "건";
+  const empty = document.getElementById("switchEmpty");
+  if(empty) empty.style.display = blocks.length ? "none" : "block";
+}
+(function wireSwitchSheet(){
+  const copyBtn = document.getElementById("switchCopyBtn");
+  const resetBtn = document.getElementById("switchResetBtn");
+  const msg = document.getElementById("switchCopyMsg");
+  if(resetBtn) resetBtn.addEventListener("click", ()=>{
+    renderSwitchSheet(true);
+    if(msg){ msg.textContent = "보장분석표(전) 내용으로 다시 만들었습니다."; setTimeout(()=>{ msg.textContent=""; }, 1800); }
+  });
+  if(copyBtn) copyBtn.addEventListener("click", async ()=>{
+    const ta = document.getElementById("switchText");
+    if(!ta || !ta.value.trim()){ if(msg) msg.textContent = "복사할 내용이 없습니다."; return; }
+    let ok = true;
+    try{ await navigator.clipboard.writeText(ta.value); }
+    catch(e){
+      try{ ta.focus(); ta.select(); ok = document.execCommand("copy"); ta.setSelectionRange(0,0); }
+      catch(e2){ ok = false; }
+    }
+    if(msg){
+      msg.textContent = ok ? "복사했습니다 ✅" : "복사가 안 됩니다. 칸을 직접 선택해서 복사해주세요.";
+      setTimeout(()=>{ msg.textContent=""; }, 2000);
+    }
+  });
+})();
+
 document.querySelectorAll(".sheettab").forEach(btn=>{
   btn.addEventListener("click", ()=>{
     document.querySelectorAll(".sheettab").forEach(b=>b.classList.remove("active"));
@@ -2953,6 +3136,7 @@ document.querySelectorAll(".sheettab").forEach(btn=>{
     // 보장분석표(전)/(후)의 최신 데이터로 다시 계산해서 그린다.
     if(btn.dataset.sheet === "summary") renderSummarySheet();
     if(btn.dataset.sheet === "diff") renderDiffSheet();
+    if(btn.dataset.sheet === "switch") renderSwitchSheet();
   });
 });
 
@@ -3380,20 +3564,13 @@ button.mdanger:disabled{ opacity:.5; cursor:default; }
     for(var i=0;i<5;i++) b.click();   // 파일이 없어도 기본 상품칸 5개를 만들어 둔다
     try{
       var st=$('status');
-      if(st){ st.className='status'; st.textContent='파일을 선택하거나 이 화면으로 끌어다 놓으세요. (PDF 또는 .xlsx/.xlsm)'; }
+      if(st){ st.className='status'; st.textContent=''; }
     }catch(e){}
     return true;
   }
 
   /* ---------- 안내 문구 ---------- */
-  function ensureHint(){
-    if($('wpDndHint')) return;
-    var fi=$('fileInput'); if(!fi) return;
-    var s=document.createElement('span');
-    s.id='wpDndHint'; s.className='wp-dndhint';
-    s.textContent='⬇ 파일을 이 화면으로 끌어다 놓아도 됩니다';
-    if(fi.parentNode) fi.parentNode.insertBefore(s, fi.nextSibling);
-  }
+  function ensureHint(){ /* 안내 문구는 업로드 칸 안에 이미 있으므로 따로 넣지 않는다 */ }
 
   /* ---------- 드래그앤드롭 ---------- */
   function inResume(e){
@@ -3431,6 +3608,7 @@ button.mdanger:disabled{ opacity:.5; cursor:default; }
         alert('PDF 또는 엑셀(.xlsx, .xlsm) 파일만 올릴 수 있습니다.');
         return;
       }
+      if(typeof window.smartLoadFile === 'function'){ window.smartLoadFile(f); return; }
       try{
         var dt=new DataTransfer(); dt.items.add(f);
         fi.files=dt.files;
@@ -3439,12 +3617,6 @@ button.mdanger:disabled{ opacity:.5; cursor:default; }
         alert('파일을 불러오지 못했습니다: '+((err&&err.message)?err.message:err));
         return;
       }
-      try{
-        var st=$('status');
-        if(st){ st.className='status ok'; st.textContent=f.name+' — 아래 [실행] 버튼을 눌러주세요.'; }
-      }catch(x){}
-      var rb=$('runBtn');
-      if(rb && !rb.disabled){ try{ rb.focus(); }catch(x){} }
     }, false);
   }
 
