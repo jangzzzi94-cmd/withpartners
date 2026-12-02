@@ -8,6 +8,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.6.347/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/supabase-client.js"></script>
 <style>
@@ -177,7 +178,7 @@ table.summary-table thead td{font-weight:700;background:#f2f4f8;color:var(--ink-
 
 <div class="follow-x">
 <h1>보장분석표</h1>
-<div class="sub">원본 엑셀처럼 아래 탭에서 시트를 골라 볼 수 있습니다: 보장분석표(전) / 보장분석표(후) / 종합비교 / 보장차이 / 승환계약 / 마스터.</div>
+<div class="sub">원본 엑셀처럼 아래 탭에서 시트를 골라 볼 수 있습니다: 보장분석표(전) / 보장분석표(후) / 종합비교 / 보장차이 / 승환계약 / 해지리스트 / 마스터.</div>
 <div id="creditNotice" class="credit-notice" style="display:none;"></div>
 <div id="creditConfirmOverlay" class="modal-overlay" style="display:none;">
   <div class="modal-card" style="max-width:400px;">
@@ -228,6 +229,7 @@ table.summary-table thead td{font-weight:700;background:#f2f4f8;color:var(--ink-
   <button class="sheettab" data-sheet="summary">종합비교</button>
   <button class="sheettab" data-sheet="diff">보장차이</button>
   <button class="sheettab" data-sheet="switch">승환계약</button>
+  <button class="sheettab" data-sheet="cancel">해지리스트</button>
   <button class="sheettab" data-sheet="master">마스터</button>
 </div>
 </div>
@@ -333,6 +335,29 @@ table.summary-table thead td{font-weight:700;background:#f2f4f8;color:var(--ink-
     <div class="status" id="switchEmpty" style="display:none;">해지 예정으로 잡힌 상품이 없습니다. 보장분석표(전) 탭에서 상품을 적거나 "유지"를 해제해주세요.</div>
     <textarea id="switchText" spellcheck="false" style="width:100%;min-height:320px;margin-top:10px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;font-family:inherit;font-size:13.5px;line-height:1.9;background:#fff;color:var(--ink);"></textarea>
     <div class="status" id="switchCopyMsg" style="margin-top:6px;min-height:18px;"></div>
+  </div>
+</div>
+
+<!-- ============================== 시트: 해지리스트 ============================== -->
+<div id="sheet-cancel" class="sheetpanel" style="display:none;">
+  <div class="card">
+    <div class="row" style="justify-content:space-between;">
+      <div><strong>해지리스트</strong> <span class="badge" id="cancelCount">0건</span></div>
+      <div class="row" style="gap:8px;">
+        <button type="button" class="secondary" id="cancelResetBtn">↻ 다시 만들기</button>
+        <button type="button" class="secondary" id="cancelCopyBtn">📋 전체 복사</button>
+        <button type="button" id="cancelWordBtn">📄 워드 다운로드</button>
+      </div>
+    </div>
+    <div class="sub" style="margin:8px 0 0;font-size:12px;">보장분석표(전)에서 <b>"유지"로 표시하지 않은 상품</b>(= 해지할 건)을 보험사별로 모아 해지확인서 팩스 요청 양식으로 만듭니다. 보험사 옆 고객센터 번호는 자동으로 붙습니다. 아래 칸을 직접 고친 다음 워드로 내려받아도 됩니다.</div>
+    <div class="row" style="margin-top:10px;gap:8px;">
+      <span style="font-size:13px;font-weight:600;">보내는 FAX</span>
+      <span id="cancelFaxView" style="font-size:13px;">-</span>
+      <a href="profile.html" style="font-size:12px;color:var(--amber);">프로필에서 변경</a>
+    </div>
+    <div class="status" id="cancelEmpty" style="display:none;">해지 예정으로 잡힌 상품이 없습니다. 보장분석표(전) 탭에서 상품을 적거나 "유지"를 해제해주세요.</div>
+    <textarea id="cancelText" spellcheck="false" style="width:100%;min-height:360px;margin-top:10px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;font-family:inherit;font-size:13.5px;line-height:1.9;background:#fff;color:var(--ink);"></textarea>
+    <div class="status" id="cancelMsg" style="margin-top:6px;min-height:18px;"></div>
   </div>
 </div>
 
@@ -1364,6 +1389,7 @@ customerNameInput.addEventListener("input", ()=>{
   lastResult.customerName = customerNameInput.value;
   renderSummarySheet(); // 종합비교 제목("OOO님 보장 분석표")도 같이 갱신
   if(typeof renderSwitchSheet === "function") renderSwitchSheet();
+  if(typeof renderCancelSheet === "function") renderCancelSheet();
 });
 manualAddBtn.addEventListener("click", ()=>{
   if(!lastResult){
@@ -1639,6 +1665,7 @@ function applyKeptUI(){
     btn.classList.toggle("secondary", !kept);
   });
   if(typeof renderSwitchSheet === "function") renderSwitchSheet();
+  if(typeof renderCancelSheet === "function") renderCancelSheet();
 }
 
 /* 화면을 아래로 내려도 머리글과 계약정보 줄(보험회사~계약자)은 위에 붙어 따라오게 한다.
@@ -1839,6 +1866,7 @@ function renderPreview(result){
 
   applyStickyMeta(table);
   if(typeof renderSwitchSheet === "function") renderSwitchSheet();
+  if(typeof renderCancelSheet === "function") renderCancelSheet();
 }
 
 // 보험료 문자열("50,000원", "50000" 등)을 원본 서식이 기대하는 순수 숫자로 변환.
@@ -3309,6 +3337,246 @@ function renderSwitchSheet(force){
   });
 })();
 
+
+/* =========================================================================
+   해지리스트 -- 보장분석표(전)에서 "유지"하지 않은(=해지할) 상품을 보험사별로
+   모아, 해지확인서 팩스 요청 양식으로 정리하고 워드(.docx)로 내려받는다.
+   보험사 이름은 보장분석표에 적힌 그대로 쓰고, 옆에 고객센터 번호만 붙인다.
+   (이름이 완전히 같지 않아도 "한화손해" <-> "한화손" 처럼 일부만 맞으면 찾는다)
+   ========================================================================= */
+const INSURER_PHONE_RULES = [
+  [["신한ez","신한이지","ez손"], "1544-2580"],
+  [["신한라이프","신한생명","신한"], "1588-5580"],
+  [["메리츠"], "1566-7711"],
+  [["kb라이프","kb생명","케이비라이프","케이비생명"], "1588-9922"],
+  [["kb손","kb화재","케이비손","국민은행손"], "1544-0114"],
+  [["한화손"], "1566-8000"],
+  [["한화생명","한화라이프"], "1588-6363"],
+  [["db손","디비손"], "1588-0100"],
+  [["db생명","디비생명"], "1588-3131"],
+  [["현대해상","현대화재","현대손"], "1588-5656"],
+  [["흥국화재","흥국손"], "1688-1688"],
+  [["흥국생명"], "1588-2288"],
+  [["삼성화재","삼성손"], "1588-5114"],
+  [["삼성생명"], "1588-3114"],
+  [["라이나손","라이나화재"], "1566-5800"],
+  [["라이나"], "1588-0058"],
+  [["nh농협손","농협손","nh손"], "1644-9000"],
+  [["농협생명","nh생명","nh농협생명"], "1544-4000"],
+  [["하나손"], "1566-3000"],
+  [["하나생명"], "1577-1112"],
+  [["롯데"], "1588-3344"],
+  [["mg","엠지"], "1588-5959"],
+  [["aig","에이아이지"], "1544-2792"],
+  [["미래에셋"], "1588-0220"],
+  [["교보"], "1588-1001"],
+  [["im라이프","im생명","아이엠라이프","아이엠생명"], "1588-4770"],
+  [["메트라이프","매트라이프","metlife"], "1588-9600"],
+  [["abl","에이비엘"], "1588-6500"],
+  [["동양"], "1577-1004"],
+  [["처브","chubb"], "1599-4600"],
+  [["bnp","카디프"], "1688-1118"],
+  [["푸본"], "1577-3311"],
+  [["kdb","케이디비"], "1588-4040"],
+  [["aia","에이아이에이"], "1588-9898"],
+  [["우체국","우정사업"], "1599-0100"]
+];
+let cancelLastGenerated = "";
+
+function cancelNormalizeInsurer(v){
+  return String(v == null ? "" : v).toLowerCase()
+    .replace(/\(주\)|㈜|주식회사/g, "")
+    .replace(/[\s.\-_,()·]/g, "");
+}
+function cancelFindPhone(insurer){
+  const n = cancelNormalizeInsurer(insurer);
+  if(!n) return "";
+  for(const rule of INSURER_PHONE_RULES){
+    for(const a of rule[0]){ if(n.indexOf(a) >= 0) return rule[1]; }
+  }
+  return "";
+}
+function cancelMyFax(){
+  try{
+    const p = (typeof currentProfile !== "undefined" && currentProfile) ? currentProfile : null;
+    return String((p && p.fax) || "").trim();
+  }catch(e){ return ""; }
+}
+// 보험사별로 묶는다 (보장분석표(전)에 나온 순서 그대로)
+function cancelBuildGroups(){
+  if(!lastResult || !Array.isArray(lastResult.columns)) return [];
+  const groups = [], byKey = {};
+  lastResult.columns.forEach(c=>{
+    if(!c || c.kept) return;          // "유지"는 해지하지 않으므로 제외
+    if(!switchHasContent(c)) return;  // 빈 열은 건너뛴다
+    const h = c.header || {};
+    const insurer = String(h.insurer || "").trim();
+    const key = cancelNormalizeInsurer(insurer) || "__none__";
+    if(!byKey[key]){
+      byKey[key] = { insurer: insurer, phone: cancelFindPhone(insurer), items: [] };
+      groups.push(byKey[key]);
+    }
+    byKey[key].items.push({
+      product: String(h.productName || "").trim(),
+      premium: String(h.premium || "").trim(),
+      holder:  String(h.holder || "").trim()
+    });
+  });
+  return groups;
+}
+function cancelBuildLines(){
+  const groups = cancelBuildGroups();
+  const out = [];
+  groups.forEach((g, gi)=>{
+    if(gi) out.push("");
+    out.push("✅" + (g.insurer || "(보험사 미입력)") + (g.phone ? " " + g.phone : ""));
+    g.items.forEach((it, ii)=>{
+      if(ii) out.push("");
+      out.push("상품명 : " + it.product);
+      out.push("보험료 : " + it.premium);
+      out.push("계약자 : " + it.holder);
+    });
+  });
+  return { lines: out, count: groups.reduce((a,g)=>a+g.items.length, 0) };
+}
+// force=true 이면 직접 고친 내용을 버리고 새로 만든다.
+function renderCancelSheet(force){
+  const ta = document.getElementById("cancelText");
+  if(!ta) return;
+  const built = cancelBuildLines();
+  const text = built.lines.join("\n");
+  const untouched = (ta.value === cancelLastGenerated) || !ta.value.trim();
+  if(force || untouched) ta.value = text;
+  cancelLastGenerated = text;
+
+  const badge = document.getElementById("cancelCount");
+  if(badge) badge.textContent = built.count + "건";
+  const empty = document.getElementById("cancelEmpty");
+  if(empty) empty.style.display = built.count ? "none" : "block";
+  const faxView = document.getElementById("cancelFaxView");
+  if(faxView){
+    const fax = cancelMyFax();
+    faxView.textContent = fax || "등록된 팩스번호가 없습니다";
+    faxView.style.color = fax ? "" : "#c0392b";
+  }
+}
+
+/* ---- 워드(.docx) 만들기 (업로드해 주신 양식 그대로) ---- */
+function wXmlEsc(v){
+  return String(v == null ? "" : v)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+const W_EMOJI_SPLIT = /((?:[←-⇿⌀-➿⬀-⯿〰️]|[\uD800-\uDBFF][\uDC00-\uDFFF])+)/;
+function wRuns(text, size){
+  const parts = String(text == null ? "" : text).split(W_EMOJI_SPLIT);
+  let xml = "";
+  parts.forEach(part=>{
+    if(!part) return;
+    const emoji = W_EMOJI_SPLIT.test(part);
+    const font = emoji ? "Segoe UI Emoji" : "맑은 고딕";
+    xml += '<w:r><w:rPr><w:rFonts w:ascii="' + font + '" w:eastAsia="' + font + '" w:hAnsi="' + font +
+           '" w:cs="' + font + '" w:hint="eastAsia"/><w:sz w:val="' + size + '"/><w:szCs w:val="' + size +
+           '"/></w:rPr><w:t xml:space="preserve">' + wXmlEsc(part) + '</w:t></w:r>';
+  });
+  return xml;
+}
+function wBr(size){ return '<w:r><w:rPr><w:sz w:val="' + size + '"/></w:rPr><w:br/></w:r>'; }
+function wPara(lines, size, align){
+  const jc = align ? '<w:jc w:val="' + align + '"/>' : "";
+  let body = "";
+  lines.forEach((ln, i)=>{ if(i) body += wBr(size); body += wRuns(ln, size); });
+  return '<w:p><w:pPr>' + jc + '<w:rPr><w:sz w:val="' + size + '"/><w:szCs w:val="' + size +
+         '"/></w:rPr></w:pPr>' + body + '</w:p>';
+}
+function buildCancelDocxBlob(bodyLines, fax){
+  const head = '<w:p><w:pPr><w:jc w:val="center"/><w:rPr><w:sz w:val="32"/><w:szCs w:val="32"/></w:rPr></w:pPr>' +
+               wRuns("해지리스트", 40) + wBr(32) + wRuns("❗해지확인서 팩스 발급 긴급요청❗", 32) + '</w:p>';
+  const faxP = wPara(["FAX : " + (fax || "")], 40, "center");
+  const bodyP = wPara(bodyLines.length ? bodyLines : [""], 24, null);
+  const doc = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">' +
+    '<w:body>' + head + faxP + bodyP +
+    '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>' +
+    '<w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="851" w:footer="992" w:gutter="0"/>' +
+    '</w:sectPr></w:body></w:document>';
+  const ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+    '<Default Extension="xml" ContentType="application/xml"/>' +
+    '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
+    '</Types>';
+  const rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
+    '</Relationships>';
+  const docRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
+  const zip = new JSZip();
+  zip.file("[Content_Types].xml", ct);
+  zip.folder("_rels").file(".rels", rels);
+  zip.folder("word").file("document.xml", doc);
+  zip.folder("word").folder("_rels").file("document.xml.rels", docRels);
+  return zip.generateAsync({
+    type: "blob",
+    mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  });
+}
+(function wireCancelSheet(){
+  const msg = document.getElementById("cancelMsg");
+  function say(t, err){
+    if(!msg) return;
+    msg.className = "status" + (err ? " err" : " ok");
+    msg.textContent = t;
+    setTimeout(()=>{ msg.textContent = ""; msg.className = "status"; }, 2600);
+  }
+  const resetBtn = document.getElementById("cancelResetBtn");
+  if(resetBtn) resetBtn.addEventListener("click", ()=>{
+    renderCancelSheet(true);
+    say("보장분석표(전) 내용으로 다시 만들었습니다.");
+  });
+  const copyBtn = document.getElementById("cancelCopyBtn");
+  if(copyBtn) copyBtn.addEventListener("click", async ()=>{
+    const ta = document.getElementById("cancelText");
+    if(!ta || !ta.value.trim()){ say("복사할 내용이 없습니다.", true); return; }
+    const payload = "해지리스트\n❗해지확인서 팩스 발급 긴급요청❗\nFAX : " + cancelMyFax() + "\n\n" + ta.value.trim();
+    let ok = true;
+    try{ await navigator.clipboard.writeText(payload); }
+    catch(e){
+      try{
+        const tmp = document.createElement("textarea");
+        tmp.value = payload;
+        tmp.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0;";
+        document.body.appendChild(tmp); tmp.focus(); tmp.select();
+        ok = document.execCommand("copy");
+        document.body.removeChild(tmp);
+      }catch(e2){ ok = false; }
+    }
+    say(ok ? "복사했습니다 ✅" : "복사가 안 됩니다. 칸을 직접 선택해서 복사해주세요.", !ok);
+  });
+  const wordBtn = document.getElementById("cancelWordBtn");
+  if(wordBtn) wordBtn.addEventListener("click", async ()=>{
+    const ta = document.getElementById("cancelText");
+    if(!ta || !ta.value.trim()){ say("내려받을 내용이 없습니다.", true); return; }
+    if(typeof JSZip === "undefined"){ say("워드 파일을 만드는 기능을 불러오지 못했습니다. 새로고침 후 다시 시도해주세요.", true); return; }
+    wordBtn.disabled = true;
+    try{
+      const lines = ta.value.replace(/\r/g, "").split("\n");
+      const blob = await buildCancelDocxBlob(lines, cancelMyFax());
+      const name = (customerLabel() ? customerLabel() + "님 " : "") + "해지리스트.docx";
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(()=>URL.revokeObjectURL(url), 4000);
+      say("워드 파일로 저장했습니다.");
+    }catch(e){
+      say("워드 저장 실패: " + (e && e.message ? e.message : e), true);
+    }finally{
+      wordBtn.disabled = false;
+    }
+  });
+})();
+
 /* =========================================================================
    이미지 저장 -- 보장분석표(전)/(후), 종합비교, 보장차이를 화면에 보이는 모습
    그대로(입력칸은 글자로 바꿔서) PNG로 저장한다.
@@ -3500,6 +3768,7 @@ document.querySelectorAll(".sheettab").forEach(btn=>{
     if(btn.dataset.sheet === "summary") renderSummarySheet();
     if(btn.dataset.sheet === "diff") renderDiffSheet();
     if(btn.dataset.sheet === "switch") renderSwitchSheet();
+    if(btn.dataset.sheet === "cancel") renderCancelSheet();
     // 숨겨져 있던 탭은 높이를 잴 수 없어 줄 고정이 계산되지 않으므로, 열릴 때 다시 잡아준다
     if(btn.dataset.sheet === "before") applyStickyMeta(document.getElementById("previewTable"));
     if(btn.dataset.sheet === "after") applyStickyMeta(document.getElementById("afterTable"));
