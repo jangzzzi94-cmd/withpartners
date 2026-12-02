@@ -329,7 +329,7 @@ table.summary-table thead td{font-weight:700;background:#f2f4f8;color:var(--ink-
         <button type="button" id="switchCopyBtn">📋 전체 복사</button>
       </div>
     </div>
-    <div class="sub" style="margin:8px 0 0;font-size:12px;">보장분석표(전)에서 <b>"유지"로 표시하지 않은 상품</b>(= 해지하고 새로 가입할 건)만 자동으로 모읍니다. (전)에서 유지/해지를 바꾸면 여기도 바로 반영되고, 아래 칸은 직접 고쳐 쓴 다음 복사하셔도 됩니다.</div>
+    <div class="sub" style="margin:8px 0 0;font-size:12px;">보장분석표(전)에서 <b>"유지"로 표시하지 않은 상품</b>(= 해지하고 새로 가입할 건)만 자동으로 모읍니다. (전)에서 유지/해지를 바꾸면 여기도 바로 반영되고, 아래 칸은 직접 고쳐 쓴 다음 복사하셔도 됩니다. <b>전체 복사</b>를 누르면 맨 위에 "📃○○○님 승환계약📃" 제목이 함께 복사됩니다.</div>
     <div class="status" id="switchEmpty" style="display:none;">해지 예정으로 잡힌 상품이 없습니다. 보장분석표(전) 탭에서 상품을 적거나 "유지"를 해제해주세요.</div>
     <textarea id="switchText" spellcheck="false" style="width:100%;min-height:320px;margin-top:10px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;font-family:inherit;font-size:13.5px;line-height:1.9;background:#fff;color:var(--ink);"></textarea>
     <div class="status" id="switchCopyMsg" style="margin-top:6px;min-height:18px;"></div>
@@ -3239,7 +3239,6 @@ function switchHasContent(col){
 }
 function switchBuildBlocks(){
   if(!lastResult || !Array.isArray(lastResult.columns)) return [];
-  const name = String(lastResult.customerName || "").trim();
   const out = [];
   lastResult.columns.forEach(c=>{
     if(!c || c.kept) return;          // "유지"는 그대로 두는 계약이므로 제외
@@ -3249,13 +3248,17 @@ function switchBuildBlocks(){
     out.push([
       "✔️회사명 : " + String(h.insurer || "").trim(),
       "상품명 : " + String(h.productName || "").trim(),
-      "피보험자 : " + name,
       "납기 : " + String(h.term || "").trim(),
       "기간 : " + String(h.duration || "").trim(),
       "담보 : " + (picked ? (rowLabel(picked[0]) + " " + switchAmountText(picked[1])).trim() : "")
     ].join("\n"));
   });
   return out;
+}
+// 전체 복사할 때 맨 위에 붙는 제목 (고객명이 비어 있으면 이름 없이)
+function switchTitleLine(){
+  const name = String((lastResult && lastResult.customerName) || "").trim();
+  return "\uD83D\uDCC3" + (name ? name + "님 " : "") + "승환계약\uD83D\uDCC3";
 }
 // force=true 이면 사용자가 손으로 고친 내용을 버리고 새로 만든다.
 function renderSwitchSheet(force){
@@ -3283,10 +3286,20 @@ function renderSwitchSheet(force){
   if(copyBtn) copyBtn.addEventListener("click", async ()=>{
     const ta = document.getElementById("switchText");
     if(!ta || !ta.value.trim()){ if(msg) msg.textContent = "복사할 내용이 없습니다."; return; }
+    const payload = switchTitleLine() + "\n\n" + ta.value.trim();
     let ok = true;
-    try{ await navigator.clipboard.writeText(ta.value); }
+    try{ await navigator.clipboard.writeText(payload); }
     catch(e){
-      try{ ta.focus(); ta.select(); ok = document.execCommand("copy"); ta.setSelectionRange(0,0); }
+      // 클립보드 권한이 막힌 경우 -- 임시 칸에 제목까지 넣어서 복사한다
+      try{
+        const tmp = document.createElement("textarea");
+        tmp.value = payload;
+        tmp.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0;";
+        document.body.appendChild(tmp);
+        tmp.focus(); tmp.select();
+        ok = document.execCommand("copy");
+        document.body.removeChild(tmp);
+      }
       catch(e2){ ok = false; }
     }
     if(msg){
