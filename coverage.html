@@ -2882,6 +2882,7 @@ async function loadOtherCompanyLimits(){
         max_total_limit: r.max_total_limit,
         max_total_limit_silson: (r.max_total_limit_silson === undefined ? null : r.max_total_limit_silson),
         note: r.note || "",
+        source_file_id: r.source_file_id || null,
         count_limit_months: r.count_limit_months,
         count_limit_count: r.count_limit_count,
         amount_limit_months: r.amount_limit_months,
@@ -3036,7 +3037,8 @@ function applyLimitWarningsToDom(){
       td.classList.add("limit-warn-cell");
       const ins = (afterColumns[Number(inp.dataset.col)] || {}).insurer || "";
       td.dataset.limitInsurer = String(ins).trim();
-      const srcFile = limitFilesMap[String(ins).trim()];
+      td.dataset.limitRow = String(inp.dataset.row || "");
+      const srcFile = limitFileFor(ins, inp.dataset.row);
       const srcTxt = srcFile
         ? "\n\n(마우스를 잠깐 올려두면 " + String(ins).trim() + " 한도표 원본을 바로 볼 수 있습니다 · 최신화 " + limitFileWhen(srcFile.uploaded_at) + ")"
         : "";
@@ -3045,6 +3047,7 @@ function applyLimitWarningsToDom(){
       td.classList.remove("limit-warn-cell");
       td.removeAttribute("title");
       delete td.dataset.limitInsurer;
+      delete td.dataset.limitRow;
     }
   });
 }
@@ -3056,16 +3059,33 @@ function applyLimitWarningsToDom(){
      화면에 바로 띄워 준다. 작아서 보기 힘들면 "크게 보기" 또는 "다운로드".
    - 언제 올린 파일인지(최신화 날짜)도 같이 보여준다.
    ========================================================================= */
-let limitFilesMap = {};   // { 보험사: {file_path, file_name, mime_type, uploaded_at} }
+let limitFilesMap = {};    // { 보험사: 가장 최근 파일 }  -- 담보에 기록이 없을 때 쓰는 기본값
+let limitFilesById = {};   // { 파일id: 파일 }
 
 async function loadLimitFiles(){
   try{
     if(typeof getLimitFiles !== "function") return;
     const rows = await getLimitFiles();
-    const map = {};
-    (rows || []).forEach(function(r){ if(r && r.insurer) map[r.insurer] = r; });
-    limitFilesMap = map;
-  }catch(e){ console.error("당타사한도 원본 목록 실패", e); limitFilesMap = {}; }
+    const latest = {}, byId = {};
+    (rows || []).forEach(function(r){
+      if(!r) return;
+      if(r.id) byId[r.id] = r;
+      if(!r.insurer) return;
+      const cur = latest[r.insurer];
+      if(!cur || String(r.uploaded_at || "") > String(cur.uploaded_at || "")) latest[r.insurer] = r;
+    });
+    limitFilesMap = latest;
+    limitFilesById = byId;
+  }catch(e){ console.error("당타사한도 원본 목록 실패", e); limitFilesMap = {}; limitFilesById = {}; }
+}
+// 이 담보(보험사 + 담보행)의 한도가 "어느 파일에서 온 값인지" 찾아준다.
+// 담보에 기록이 없으면 그 보험사의 가장 최근 원본을 보여준다.
+function limitFileFor(insurer, row){
+  const ins = String(insurer || "").trim();
+  if(!ins) return null;
+  const lim = (otherCompanyLimitsMap[ins] || {})[row];
+  if(lim && lim.source_file_id && limitFilesById[lim.source_file_id]) return limitFilesById[lim.source_file_id];
+  return limitFilesMap[ins] || null;
 }
 function limitFileWhen(iso){
   if(!iso) return "";
@@ -3076,7 +3096,7 @@ function limitFileWhen(iso){
 }
 
 (function limitPreviewUI(){
-  let box = null, hoverTimer = null, hideTimer = null, curInsurer = null;
+  let box = null, hoverTimer = null, hideTimer = null, curInsurer = null, curFile = null;
 
   function ensureBox(){
     if(box) return box;
@@ -3096,11 +3116,10 @@ function limitFileWhen(iso){
     box.addEventListener("mouseleave", scheduleHide);
     box.querySelector(".lsb-close").addEventListener("click", hideBox);
     box.querySelector(".lsb-open").addEventListener("click", function(){
-      const f = limitFilesMap[curInsurer];
-      if(f) window.open(getLimitFileUrl(f.file_path), "_blank", "noopener");
+      if(curFile) window.open(getLimitFileUrl(curFile.file_path), "_blank", "noopener");
     });
     box.querySelector(".lsb-dl").addEventListener("click", async function(){
-      const f = limitFilesMap[curInsurer];
+      const f = curFile;
       if(!f) return;
       try{
         const res = await fetch(getLimitFileUrl(f.file_path));
@@ -3118,7 +3137,7 @@ function limitFileWhen(iso){
   function hideBox(){
     clearTimeout(hoverTimer); clearTimeout(hideTimer);
     if(box) box.classList.remove("on");
-    curInsurer = null;
+    curInsurer = null; curFile = null;
   }
   function scheduleHide(){
     clearTimeout(hideTimer);
@@ -3193,10 +3212,11 @@ function limitFileWhen(iso){
   }
 
   async function showFor(td, insurer){
-    const f = limitFilesMap[insurer];
+    const f = limitFileFor(insurer, td.dataset.limitRow);
     const el = ensureBox();
-    curInsurer = insurer;
-    el.querySelector(".lsb-ins").textContent = insurer + " 당타사한도 원본";
+    curInsurer = insurer; curFile = f;
+    const covName = (typeof rowLabel === "function" && td.dataset.limitRow) ? rowLabel(Number(td.dataset.limitRow)) : "";
+    el.querySelector(".lsb-ins").textContent = insurer + (covName ? " · " + covName : "") + " 한도 원본";
     const whenEl = el.querySelector(".lsb-when");
     const bodyEl = el.querySelector(".lsb-body");
     const btns = el.querySelector(".lsb-btns");
@@ -3204,7 +3224,7 @@ function limitFileWhen(iso){
       whenEl.textContent = "";
       btns.querySelector(".lsb-open").style.display = "none";
       btns.querySelector(".lsb-dl").style.display = "none";
-      bodyEl.innerHTML = "<div class='lsb-msg'>아직 올려둔 원본 파일이 없습니다.<br>관리자 → 당타사한도 관리에서 원본을 올려두면 여기서 바로 볼 수 있습니다.</div>";
+      bodyEl.innerHTML = "<div class='lsb-msg'>이 보험사의 원본 파일이 아직 없습니다.<br>관리자 → 당타사한도 관리에서 원본을 올려두면 여기서 바로 볼 수 있습니다.</div>";
     } else {
       whenEl.textContent = "· 최신화 " + limitFileWhen(f.uploaded_at) + " · " + (f.file_name || "");
       btns.querySelector(".lsb-open").style.display = "";
@@ -3241,7 +3261,8 @@ function limitFileWhen(iso){
     const insurer = td.dataset.limitInsurer || "";
     if(!insurer) return;
     clearTimeout(hideTimer);
-    if(curInsurer === insurer && box && box.classList.contains("on")) return;
+    const want = limitFileFor(insurer, td.dataset.limitRow);
+    if(curInsurer === insurer && curFile === want && box && box.classList.contains("on")) return;
     clearTimeout(hoverTimer);
     hoverTimer = setTimeout(function(){ showFor(td, insurer); }, 550);
   });

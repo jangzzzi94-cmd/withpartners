@@ -41,7 +41,11 @@ table.sheet td select.coverage-select:focus{outline:2px solid var(--navy-600);ou
 .col-num{width:128px;}
 table.sheet th:nth-child(3),table.sheet td:nth-child(3){background:#f6faff;}
 table.sheet thead th:nth-child(3){background:#1b3a6b;}
-.col-note{width:200px;}
+.col-note{width:190px;}
+.col-src{width:52px;text-align:center;}
+.src-chip{border:none;background:transparent;cursor:pointer;font-size:14px;padding:6px;opacity:.85;}
+.src-chip:hover{opacity:1;}
+.src-chip.none{opacity:.22;cursor:default;}
 .col-note input{font-size:12px;color:var(--muted);}
 .col-num input{text-align:right;}
 .col-pair{width:190px;}
@@ -131,6 +135,7 @@ table.imp-prev td.num{text-align:right;}
 <th class="col-pair">② N개월 이내 건수초과<span class="th-sub">개월 / 건수</span></th>
 <th class="col-pair">③ N개월 이내 합산한도초과<span class="th-sub">개월 / 금액(만원)</span></th>
 <th class="col-note">메모<span class="th-sub">원문 조건</span></th>
+<th class="col-src">원본</th>
 <th class="col-del"></th>
 </tr>
 </thead>
@@ -263,6 +268,7 @@ async function loadLimits(){
       count_limit_months: r.count_limit_months,
       count_limit_count: r.count_limit_count, amount_limit_months: r.amount_limit_months,
       amount_limit_amount: r.amount_limit_amount, note: r.note || "",
+      source_file_id: r.source_file_id || null,
       _isNew: false, _dirty: false, _deleted: false
     };
   });
@@ -371,14 +377,14 @@ function renderTable(){
   const tbody = document.getElementById("sheetBody");
   tbody.innerHTML = "";
   if(!selectedInsurer){
-    tbody.innerHTML = '<tr class="empty-row"><td colspan="7">보험사를 먼저 선택하거나 추가하세요.</td></tr>';
+    tbody.innerHTML = '<tr class="empty-row"><td colspan="8">보험사를 먼저 선택하거나 추가하세요.</td></tr>';
     return;
   }
   const rows = visibleRowsForSelected();
   rows.forEach(function(row){ tbody.appendChild(buildRow(row)); });
   const addRowTr = document.createElement("tr");
   const addRowTd = document.createElement("td");
-  addRowTd.colSpan = 7;
+  addRowTd.colSpan = 8;
   addRowTd.className = "add-row";
   addRowTd.textContent = "+ 담보 추가";
   addRowTd.addEventListener("click", function(){ addCoverageRow(); });
@@ -547,6 +553,25 @@ function buildRow(row){
   tdNote.appendChild(noteInput);
   tr.appendChild(tdNote);
 
+  const tdSrc = document.createElement("td");
+  tdSrc.className = "col-src";
+  const srcChip = document.createElement("button");
+  srcChip.type = "button";
+  srcChip.className = "src-chip";
+  srcChip.textContent = "📎";
+  (function(){
+    const f = (typeof window.__wpFileById === "function") ? window.__wpFileById(row.source_file_id) : null;
+    if(f){
+      srcChip.title = f.file_name + " · 최신화 " + (String(f.uploaded_at || "").slice(0,10));
+      srcChip.addEventListener("click", function(){ window.open(getLimitFileUrl(f.file_path), "_blank", "noopener"); });
+    } else {
+      srcChip.className += " none";
+      srcChip.title = "이 담보는 어느 원본에서 왔는지 기록이 없습니다";
+    }
+  })();
+  tdSrc.appendChild(srcChip);
+  tr.appendChild(tdSrc);
+
   const tdDel = document.createElement("td");
   tdDel.className = "col-del";
   const delBtn = document.createElement("button");
@@ -575,6 +600,7 @@ function addCoverageRow(){
     id: null, insurer: selectedInsurer, coverage_name: "", coverage_row: null,
     max_total_limit: null, max_total_limit_silson: null, count_limit_months: null, count_limit_count: null,
     amount_limit_months: null, amount_limit_amount: null, note: "",
+    source_file_id: null,
     _isNew: true, _dirty: true, _deleted: false
   };
   limits.push(row);
@@ -629,14 +655,15 @@ async function saveAll(){
           count_limit_months: r.count_limit_months,
           count_limit_count: r.count_limit_count, amount_limit_months: r.amount_limit_months,
           amount_limit_amount: r.amount_limit_amount, note: r.note || null,
+          source_file_id: r.source_file_id || null,
           created_by: session ? session.user.id : null
         };
       });
       let { error } = await supabaseClient.from("other_company_limits").insert(payload);
-      if(error && /max_total_limit_silson|note/i.test(error.message || "")){
+      if(error && /max_total_limit_silson|note|source_file_id/i.test(error.message || "")){
         // DB에 아직 "실손가입자 한도 / 메모" 칸이 없는 경우 -- 나머지만 저장한다
         const slim = payload.map(function(o){
-          const c = Object.assign({}, o); delete c.max_total_limit_silson; delete c.note; return c;
+          const c = Object.assign({}, o); delete c.max_total_limit_silson; delete c.note; delete c.source_file_id; return c;
         });
         const again = await supabaseClient.from("other_company_limits").insert(slim);
         error = again.error;
@@ -652,12 +679,13 @@ async function saveAll(){
         count_limit_months: r.count_limit_months,
         count_limit_count: r.count_limit_count, amount_limit_months: r.amount_limit_months,
         amount_limit_amount: r.amount_limit_amount, note: r.note || null,
+        source_file_id: r.source_file_id || null,
         updated_at: new Date().toISOString()
       };
       let { error } = await supabaseClient.from("other_company_limits").update(payload).eq("id", r.id);
-      if(error && /max_total_limit_silson|note/i.test(error.message || "")){
+      if(error && /max_total_limit_silson|note|source_file_id/i.test(error.message || "")){
         const slim = Object.assign({}, payload);
-        delete slim.max_total_limit_silson; delete slim.note;
+        delete slim.max_total_limit_silson; delete slim.note; delete slim.source_file_id;
         const again = await supabaseClient.from("other_company_limits").update(slim).eq("id", r.id);
         error = again.error;
       }
@@ -1169,7 +1197,7 @@ document.getElementById("logoutLink").addEventListener("click", async (e)=>{
   function renderPreview(unmatched){
     const tbody = $("impPrevBody");
     if(!impPreview.length){
-      tbody.innerHTML = '<tr><td colspan="7" style="padding:16px;color:#c0392b;">읽어낸 담보가 없습니다. 제목 줄과 칸 지정을 다시 확인해주세요.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="8" style="padding:16px;color:#c0392b;">읽어낸 담보가 없습니다. 제목 줄과 칸 지정을 다시 확인해주세요.</td></tr>';
     } else {
       tbody.innerHTML = impPreview.map(function(e, i){
         return "<tr>"
@@ -1201,31 +1229,60 @@ document.getElementById("logoutLink").addEventListener("click", async (e)=>{
   async function applyPreview(){
     const picked = impPreview.filter(function(e){ return e.use && e.row; });
     if(!picked.length){ alert("적용할 담보가 없습니다."); return; }
-    if(!confirm(selectedInsurer + "의 기존 한도를 모두 지우고, 읽어낸 " + picked.length + "개로 교체합니다.\n계속할까요?\n\n(아직 저장되지는 않습니다 — 표에서 확인한 뒤 “변경사항 저장”을 눌러야 반영됩니다)")) return;
+    const existing = limits.filter(function(r){ return r.insurer === selectedInsurer && !r._deleted; });
+    const already = picked.filter(function(e){
+      return existing.some(function(r){ return Number(r.coverage_row) === Number(e.row); });
+    }).length;
+    if(!confirm(
+      selectedInsurer + " 한도에 읽어낸 " + picked.length + "개 담보를 넣습니다.\n" +
+      "· 이미 있는 담보 " + already + "개는 새 값으로 바뀝니다\n" +
+      "· 파일에 없는 담보는 건드리지 않고 그대로 둡니다\n\n" +
+      "계속할까요?  (아직 저장되지는 않습니다 — 표에서 확인한 뒤 \"변경사항 저장\"을 눌러야 반영됩니다)")) return;
 
-    for(let i = limits.length - 1; i >= 0; i--){
-      const r = limits[i];
-      if(r.insurer !== selectedInsurer) continue;
-      if(r._isNew) limits.splice(i, 1);
-      else r._deleted = true;
-    }
+    const applyBtn = $("impApply");
+    if(applyBtn) applyBtn.disabled = true;
+    let srcId = null;
+    try{
+      if(typeof window.__wpUploadImportSource === "function") srcId = await window.__wpUploadImportSource();
+    }catch(e){}
+    if(applyBtn) applyBtn.disabled = false;
+
+    // 파일에 값이 적혀 있는 항목만 덮어쓰고, 비어 있는 항목은 원래 값을 그대로 둔다
+    const put = function(row, key, val){ if(val != null) row[key] = val; };
+    let added = 0, updated = 0;
     picked.forEach(function(e){
-      limits.push({
-        id: null, insurer: selectedInsurer,
-        coverage_name: covLabel(e.row), coverage_row: e.row,
-        max_total_limit: e.max, max_total_limit_silson: e.sil,
-        count_limit_months: (e.c2 != null ? e.m2 : null), count_limit_count: e.c2,
-        amount_limit_months: (e.a3 != null ? e.m3 : null), amount_limit_amount: e.a3,
-        note: e.note || "",
-        _isNew: true, _dirty: true, _deleted: false
+      let row = limits.find(function(r){
+        return r.insurer === selectedInsurer && !r._deleted && Number(r.coverage_row) === Number(e.row);
       });
+      if(!row){
+        row = {
+          id: null, insurer: selectedInsurer,
+          coverage_name: covLabel(e.row), coverage_row: e.row,
+          max_total_limit: null, max_total_limit_silson: null,
+          count_limit_months: null, count_limit_count: null,
+          amount_limit_months: null, amount_limit_amount: null,
+          note: "", source_file_id: null,
+          _isNew: true, _dirty: true, _deleted: false
+        };
+        limits.push(row);
+        added++;
+      } else {
+        updated++;
+      }
+      put(row, "max_total_limit", e.max);
+      put(row, "max_total_limit_silson", e.sil);
+      if(e.c2 != null){ row.count_limit_count = e.c2; row.count_limit_months = e.m2; }
+      if(e.a3 != null){ row.amount_limit_amount = e.a3; row.amount_limit_months = e.m3; }
+      if(e.note) row.note = e.note;
+      if(srcId) row.source_file_id = srcId;
+      row._dirty = true;
     });
+
     setDirty(true);
     renderTabs();
     renderTable();
     closeImport();
-    if(typeof window.__wpSaveImportedSource === "function") window.__wpSaveImportedSource();
-    showMsg("파일에서 " + picked.length + "개 담보를 읽어 왔습니다. 확인 후 “변경사항 저장”을 눌러주세요.", "ok");
+    showMsg("파일에서 " + picked.length + "개 담보를 읽었습니다. (새로 추가 " + added + "개 · 값 바뀜 " + updated + "개 · 나머지 담보는 그대로)  확인 후 저장을 눌러주세요.", "ok");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -1276,7 +1333,8 @@ document.getElementById("logoutLink").addEventListener("click", async (e)=>{
    보장분석표에서 경고 칸에 마우스를 올렸을 때 바로 띄워서 확인할 수 있다.
    ========================================================================= */
 (function(){
-  let srcFiles = {};   // { 보험사: {file_path, file_name, mime_type, uploaded_at} }
+  let srcFiles = {};   // { 보험사: [최신순 파일 목록] }
+  let srcById = {};    // { 파일id: 파일 }
   let pendingImportFile = null;   // 📥 불러오기로 고른 파일 (원본으로 같이 저장할 때 씀)
 
   const $ = function(id){ return document.getElementById(id); };
@@ -1290,9 +1348,14 @@ document.getElementById("logoutLink").addEventListener("click", async (e)=>{
   async function loadSrcFiles(){
     if(typeof getLimitFiles !== "function") return;
     const rows = await getLimitFiles();
-    srcFiles = {};
-    rows.forEach(function(r){ srcFiles[r.insurer] = r; });
+    srcFiles = {}; srcById = {};
+    rows.forEach(function(r){
+      if(!srcFiles[r.insurer]) srcFiles[r.insurer] = [];
+      srcFiles[r.insurer].push(r);
+      if(r.id) srcById[r.id] = r;
+    });
     renderSrcBar();
+    if(typeof renderTable === "function" && selectedInsurer) renderTable();
   }
   function renderSrcBar(){
     const info = $("srcInfo"), view = $("srcViewBtn"), dl = $("srcDlBtn");
@@ -1304,23 +1367,26 @@ document.getElementById("logoutLink").addEventListener("click", async (e)=>{
       return;
     }
     $("srcUpBtn").style.display = "";
-    const f = srcFiles[selectedInsurer];
+    const list = srcFiles[selectedInsurer] || [];
+    const f = list[0];
     if(!f){
       info.innerHTML = "아직 올린 원본이 없습니다. <b>" + selectedInsurer + "</b> 한도표 파일을 올려두세요.";
       view.style.display = dl.style.display = "none";
       return;
     }
-    info.innerHTML = "<b>" + String(f.file_name || "").replace(/</g,"&lt;") + "</b> · 최신화 " + fmtWhen(f.uploaded_at);
+    info.innerHTML = "<b>" + String(f.file_name || "").replace(/</g,"&lt;") + "</b> · 최신화 " + fmtWhen(f.uploaded_at)
+      + (list.length > 1 ? ' <span style="color:#8b95a1;">(예전 파일 ' + (list.length - 1) + "개 보관 중)</span>" : "");
     view.style.display = dl.style.display = "";
   }
   async function doUpload(file){
-    if(!file || !selectedInsurer) return;
-    if(typeof uploadLimitFile !== "function"){ showMsg("원본 저장 기능을 불러올 수 없습니다.", "err"); return; }
+    if(!file || !selectedInsurer) return null;
+    if(typeof uploadLimitFile !== "function"){ showMsg("원본 저장 기능을 불러올 수 없습니다.", "err"); return null; }
     showMsg("원본 파일 올리는 중…", "ok");
     const r = await uploadLimitFile(selectedInsurer, file);
-    if(!r.ok){ showMsg("원본 파일 저장 실패: " + r.message + " (관리자 설정이 필요할 수 있습니다)", "err"); return; }
+    if(!r.ok){ showMsg("원본 파일 저장 실패: " + r.message + " (관리자 설정이 필요할 수 있습니다)", "err"); return null; }
     await loadSrcFiles();
     showMsg("원본 파일을 저장했습니다. (" + selectedInsurer + ")", "ok");
+    return r.id || null;
   }
 
   $("srcUpBtn").addEventListener("click", function(){
@@ -1333,11 +1399,11 @@ document.getElementById("logoutLink").addEventListener("click", async (e)=>{
     if(f) await doUpload(f);
   });
   $("srcViewBtn").addEventListener("click", function(){
-    const f = srcFiles[selectedInsurer];
+    const f = (srcFiles[selectedInsurer] || [])[0];
     if(f) window.open(getLimitFileUrl(f.file_path), "_blank", "noopener");
   });
   $("srcDlBtn").addEventListener("click", async function(){
-    const f = srcFiles[selectedInsurer];
+    const f = (srcFiles[selectedInsurer] || [])[0];
     if(!f) return;
     try{
       const res = await fetch(getLimitFileUrl(f.file_path));
@@ -1352,14 +1418,17 @@ document.getElementById("logoutLink").addEventListener("click", async (e)=>{
 
   // 📥 불러오기에서 고른 파일을 원본으로도 저장할 수 있게 넘겨받는다
   window.__wpRememberImportFile = function(file){ pendingImportFile = file || null; };
-  window.__wpSaveImportedSource = async function(){
+  // 📥 불러오기에서 고른 파일을 원본으로 저장하고 그 파일 id를 돌려준다
+  window.__wpUploadImportSource = async function(){
     if(pendingImportFile && $("impKeepSrc") && $("impKeepSrc").checked){
       const f = pendingImportFile;
       pendingImportFile = null;
-      await doUpload(f);
+      return await doUpload(f);
     }
+    return null;
   };
   window.__wpRefreshSrcBar = renderSrcBar;
+  window.__wpFileById = function(id){ return id ? (srcById[id] || null) : null; };
 
   loadSrcFiles();
 })();
