@@ -4993,5 +4993,19 @@ button.mdanger:disabled{ opacity:.5; cursor:default; }
   window.__wpXlsxRender = { renderSheet: renderSheet, afterAttach: afterAttach2, evalCell: evalCell };
 })();
 </script>
+<script>
+// 안내창(모달)은 항상 화면 맨 앞에 떠야 한다.
+// 위쪽 제목/탭 묶음은 가로 스크롤을 따라오게 하려고 sticky 로 묶여 있는데,
+// 그 안에 들어 있으면 표보다 뒤로 밀려 가려지므로 맨 바깥(body)으로 옮겨둔다.
+(function liftModalsToTop(){
+  function lift(){
+    document.querySelectorAll(".modal-overlay").forEach(function(el){
+      if(el.parentElement !== document.body) document.body.appendChild(el);
+    });
+  }
+  lift();
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", lift);
+})();
+</script>
 </body>
 </html>
