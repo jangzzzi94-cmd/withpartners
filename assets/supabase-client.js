@@ -245,11 +245,12 @@ function getLimitFileUrl(path){
   const { data } = supabaseClient.storage.from(LIMIT_FILE_BUCKET).getPublicUrl(path);
   return data.publicUrl;
 }
-// [{insurer, file_path, file_name, mime_type, uploaded_at}, ...]
+// [{id, insurer, file_path, file_name, mime_type, uploaded_at}, ...] -- 보험사당 여러 개
 async function getLimitFiles(){
   const { data, error } = await supabaseClient
     .from("other_company_limit_files")
-    .select("insurer, file_path, file_name, mime_type, uploaded_at");
+    .select("id, insurer, file_path, file_name, mime_type, uploaded_at")
+    .order("uploaded_at", { ascending: false });
   if(error){ console.error("당타사한도 원본 파일 목록 실패", error); return []; }
   return data || [];
 }
@@ -260,13 +261,6 @@ async function uploadLimitFile(insurer, file){
   const ext = (name.split(".").pop() || "dat").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8) || "dat";
   const path = "limits/" + limitFileKey(insurer) + "-" + Date.now() + "." + ext;
 
-  let prevPath = null;
-  try{
-    const prev = await supabaseClient.from("other_company_limit_files")
-      .select("file_path").eq("insurer", insurer).maybeSingle();
-    prevPath = prev && prev.data ? prev.data.file_path : null;
-  }catch(e){}
-
   const up = await supabaseClient.storage.from(LIMIT_FILE_BUCKET)
     .upload(path, file, { upsert:true, contentType: file.type || "application/octet-stream" });
   if(up.error) return { ok:false, message: up.error.message };
@@ -276,14 +270,11 @@ async function uploadLimitFile(insurer, file){
     mime_type: file.type || "", uploaded_at: new Date().toISOString(),
     uploaded_by: session.user.id
   };
-  const { error } = await supabaseClient.from("other_company_limit_files")
-    .upsert(row, { onConflict: "insurer" });
+  // 예전 파일도 그대로 둔다 -- 담보마다 "어느 파일에서 온 값인지" 가리키고 있기 때문
+  const { data, error } = await supabaseClient.from("other_company_limit_files")
+    .insert(row).select("id").single();
   if(error) return { ok:false, message: error.message };
-
-  if(prevPath && prevPath !== path){
-    try{ await supabaseClient.storage.from(LIMIT_FILE_BUCKET).remove([prevPath]); }catch(e){}
-  }
-  return { ok:true, path: path };
+  return { ok:true, path: path, id: data ? data.id : null };
 }
 
 function getCoverImageUrl(path){
