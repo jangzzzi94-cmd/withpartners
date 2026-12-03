@@ -6,8 +6,10 @@
 <title>당타사한도 관리 | With Partner</title>
 <link rel="stylesheet" href="assets/style.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.6.347/pdf.min.js"></script>
 <style>
-.dash-wrap{max-width:1100px;}
+.dash-wrap{max-width:1320px;}
 .insurer-tabs{display:flex;align-items:center;gap:8px;margin-bottom:0;border-bottom:1px solid var(--line);flex-wrap:wrap;}
 .insurer-tab{padding:11px 18px;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;}
 .insurer-tab.active{color:var(--navy-950);border-bottom-color:var(--navy-800);}
@@ -36,7 +38,11 @@ table.sheet td input::placeholder{color:#b7c0cc;}
 table.sheet td select.coverage-select{width:100%;border:none;background:transparent;padding:10px 12px;font-size:13.5px;font-family:inherit;color:var(--ink);appearance:none;-webkit-appearance:none;cursor:pointer;}
 table.sheet td select.coverage-select:focus{outline:2px solid var(--navy-600);outline-offset:-2px;background:#f4f8ff;border-radius:4px;}
 .legacy-name-hint{padding:0 12px 8px;font-size:11px;color:#c0392b;}
-.col-num{width:150px;}
+.col-num{width:128px;}
+table.sheet th:nth-child(3),table.sheet td:nth-child(3){background:#f6faff;}
+table.sheet thead th:nth-child(3){background:#1b3a6b;}
+.col-note{width:200px;}
+.col-note input{font-size:12px;color:var(--muted);}
 .col-num input{text-align:right;}
 .col-pair{width:190px;}
 .pair-cell{display:flex;align-items:center;}
@@ -51,6 +57,40 @@ table.sheet td select.coverage-select:focus{outline:2px solid var(--navy-600);ou
 .add-row{padding:10px 12px;color:var(--navy-600);font-size:13px;font-weight:600;cursor:pointer;}
 .add-row:hover{background:var(--navy-100);}
 .hint{margin-top:12px;font-size:12.5px;color:var(--muted);line-height:1.7;}
+.src-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#f6faff;border:1px solid #dbe7f7;border-radius:10px;padding:10px 14px;margin-bottom:10px;font-size:13px;}
+.src-ttl{font-weight:700;color:var(--navy-900);}
+.src-info{color:var(--muted);}
+.src-info b{color:var(--ink);}
+.src-actions{margin-left:auto;display:flex;gap:6px;}
+.btn-mini{background:#fff;border:1px solid var(--line);border-radius:7px;padding:5px 11px;font-size:12.5px;font-weight:600;color:var(--navy-900);cursor:pointer;}
+.btn-mini:hover{background:#eef3fa;}
+.btn-import{background:#fff;color:var(--navy-900);border:1px solid var(--navy-800);padding:9px 16px;border-radius:8px;font-size:13.5px;font-weight:700;cursor:pointer;margin-right:8px;}
+.imp-bg{position:fixed;inset:0;background:rgba(10,26,48,.5);display:none;align-items:flex-start;justify-content:center;padding:28px 16px;z-index:200;overflow:auto;}
+.imp-bg.on{display:flex;}
+.imp-card{background:#fff;border-radius:14px;width:100%;max-width:1180px;box-shadow:0 20px 50px rgba(15,37,69,.3);}
+.imp-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line);}
+.imp-head h2{margin:0;font-size:16px;}
+.imp-close{background:transparent;border:none;font-size:22px;cursor:pointer;color:var(--muted);}
+.imp-body{padding:18px 20px 22px;}
+.imp-step{font-size:13px;font-weight:700;color:var(--navy-900);margin:16px 0 8px;}
+.imp-step:first-child{margin-top:0;}
+.imp-drop{border:1px dashed var(--line);border-radius:10px;padding:16px;background:#fafbfd;display:flex;gap:12px;align-items:center;flex-wrap:wrap;}
+.imp-paste{width:100%;min-height:90px;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12.5px;font-family:inherit;}
+.imp-grid-wrap{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;}
+table.imp-grid{border-collapse:collapse;font-size:11.5px;white-space:nowrap;}
+table.imp-grid th,table.imp-grid td{border:1px solid #e8ecf2;padding:3px 6px;max-width:220px;overflow:hidden;text-overflow:ellipsis;}
+table.imp-grid thead th{background:#f3f6fa;position:sticky;top:0;z-index:2;}
+table.imp-grid tr.hdr-row td{background:#fff7e6;}
+table.imp-grid select{font-size:11px;width:100%;}
+.imp-prev-wrap{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:8px;}
+table.imp-prev{width:100%;border-collapse:collapse;font-size:12.5px;}
+table.imp-prev th,table.imp-prev td{border-bottom:1px solid #eef1f5;padding:6px 8px;text-align:left;}
+table.imp-prev thead th{background:#f3f6fa;position:sticky;top:0;}
+table.imp-prev td.src{color:var(--muted);font-size:11.5px;max-width:260px;}
+table.imp-prev td.num{text-align:right;}
+.imp-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;flex-wrap:wrap;}
+.imp-foot .info{font-size:12.5px;color:var(--muted);}
+.imp-warn{color:#c0392b;}
 </style>
 </head>
 <body>
@@ -67,7 +107,18 @@ table.sheet td select.coverage-select:focus{outline:2px solid var(--navy-600);ou
 
 <div class="sheet-toolbar">
 <div class="left" id="dirtyIndicator"></div>
-<div><button class="btn-save" id="saveBtn">변경사항 저장</button></div>
+<div><button class="btn-import" id="importBtn">📥 파일로 불러오기</button><button class="btn-save" id="saveBtn">변경사항 저장</button></div>
+</div>
+
+<div class="src-bar" id="srcBar">
+  <span class="src-ttl">📎 원본 파일</span>
+  <span id="srcInfo" class="src-info">불러오는 중…</span>
+  <span class="src-actions">
+    <button type="button" class="btn-mini" id="srcViewBtn" style="display:none;">보기</button>
+    <button type="button" class="btn-mini" id="srcDlBtn" style="display:none;">다운로드</button>
+    <button type="button" class="btn-mini" id="srcUpBtn">새 파일 올리기</button>
+    <input type="file" id="srcFile" style="display:none;">
+  </span>
 </div>
 
 <div class="sheet-wrap">
@@ -75,9 +126,11 @@ table.sheet td select.coverage-select:focus{outline:2px solid var(--navy-600);ou
 <thead>
 <tr>
 <th class="col-name">담보명</th>
-<th class="col-num">① 합산한도<span class="th-sub">최대 금액(만원)</span></th>
+<th class="col-num">① 합산한도<span class="th-sub">일반 (만원)</span></th>
+<th class="col-num">① 합산한도<span class="th-sub">실손가입자 (만원)</span></th>
 <th class="col-pair">② N개월 이내 건수초과<span class="th-sub">개월 / 건수</span></th>
 <th class="col-pair">③ N개월 이내 합산한도초과<span class="th-sub">개월 / 금액(만원)</span></th>
+<th class="col-note">메모<span class="th-sub">원문 조건</span></th>
 <th class="col-del"></th>
 </tr>
 </thead>
@@ -87,6 +140,9 @@ table.sheet td select.coverage-select:focus{outline:2px solid var(--navy-600);ou
 
 <p class="hint">
 · 금액은 만원 단위로 입력합니다. (예: 1억원 → 10000, 5천만원 → 5000)<br>
+· <b>실손가입자</b> 칸을 채워두면, 고객이 실손의료비에 가입돼 있을 때 그 값으로 판단합니다. 비워두면 일반 값을 씁니다.<br>
+· <b>📥 파일로 불러오기</b>로 보험사에서 받은 엑셀·PDF를 올리면 담보를 자동으로 잡아줍니다. 확인 후 적용하면 그 보험사 한도가 <b>전부 교체</b>됩니다.<br>
+· <b>📎 원본 파일</b>에 보험사 원본(이미지·엑셀·PDF 무엇이든)을 올려두면, 보장분석표에서 빨간 경고 칸에 마우스를 올렸을 때 그 원본을 바로 띄워 보여줍니다. 올린 날짜도 같이 표시됩니다.<br>
 · 담보명은 보장분석표와 동일한 표준 담보 목록 중에서 선택합니다. (자유 입력 불가 — 회원 데이터와 정확히 매칭되도록 하기 위함입니다)<br>
 · 빈 칸으로 두면 해당 기준은 적용하지 않는 것으로 저장됩니다.<br>
 · 보험사 탭을 눌러 다른 보험사의 담보 목록으로 전환할 수 있고, "+ 보험사 추가"로 새 보험사를 등록할 수 있습니다.<br>
@@ -94,6 +150,72 @@ table.sheet td select.coverage-select:focus{outline:2px solid var(--navy-600);ou
 · "변경사항 저장"을 눌러야 행 추가/삭제를 포함한 모든 변경사항이 실제로 저장됩니다.
 </p>
 <div class="msg" id="formMsg"></div>
+</div>
+
+<!-- ===== 파일로 불러오기 ===== -->
+<div class="imp-bg" id="impBg">
+  <div class="imp-card">
+    <div class="imp-head">
+      <h2>당타사한도 파일로 불러오기 — <span id="impInsurer"></span></h2>
+      <button type="button" class="imp-close" id="impClose">&times;</button>
+    </div>
+    <div class="imp-body">
+      <div class="imp-step">1. 파일을 고르거나, 표를 복사해서 아래 칸에 붙여넣으세요</div>
+      <div class="imp-drop">
+        <input type="file" id="impFile" accept=".xlsx,.xlsm,.xls,.csv,.txt,.pdf">
+        <span style="font-size:12px;color:var(--muted);">엑셀(.xlsx) · CSV · 글자가 들어있는 PDF를 읽습니다. 이미지(사진·캡처)는 읽지 못합니다.</span>
+      </div>
+      <textarea class="imp-paste" id="impPaste" placeholder="또는 여기에 표를 붙여넣기 (엑셀에서 복사하거나, 탭/쉼표로 구분된 글)"></textarea>
+      <div style="margin-top:8px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+        <button type="button" class="btn-import" id="impPasteBtn">붙여넣은 내용 읽기</button>
+        <label style="font-size:12.5px;display:flex;align-items:center;gap:6px;">
+          <input type="checkbox" id="impKeepSrc" checked> 올린 파일을 <b style="margin:0 2px;">원본</b>으로 함께 저장 (보장분석표에서 바로 볼 수 있게)
+        </label>
+      </div>
+
+      <div id="impStep2" style="display:none;">
+        <div class="imp-step">2. 어느 칸이 무엇인지 지정하세요 <span style="font-weight:400;color:var(--muted);font-size:12px;">(자동으로 추측해 둡니다)</span></div>
+        <div class="imp-drop" style="margin-bottom:8px;">
+          <label style="font-size:12.5px;">시트/페이지
+            <select id="impSheet" style="font-size:12.5px;padding:4px;"></select>
+          </label>
+          <label style="font-size:12.5px;">제목 줄
+            <select id="impHeaderRow" style="font-size:12.5px;padding:4px;"></select>
+          </label>
+          <label style="font-size:12.5px;">기간이 칸에 없을 때 기본 개월수
+            <input type="text" id="impDefMonths" inputmode="numeric" style="width:50px;font-size:12.5px;padding:4px;" placeholder="-">
+          </label>
+          <label style="font-size:12.5px;display:flex;align-items:center;gap:5px;">
+            <input type="checkbox" id="impAllSheets" checked> 모든 시트·페이지 함께 읽기 <span style="color:var(--muted);">(같은 칸 구성으로)</span>
+          </label>
+        </div>
+        <div class="imp-grid-wrap"><table class="imp-grid" id="impGrid"></table></div>
+        <div style="margin-top:10px;"><button type="button" class="btn-save" id="impBuildBtn">미리보기 만들기</button></div>
+      </div>
+
+      <div id="impStep3" style="display:none;">
+        <div class="imp-step">3. 이렇게 읽었습니다 — 확인하고 적용하세요</div>
+        <div class="imp-prev-wrap">
+          <table class="imp-prev">
+            <thead><tr>
+              <th style="width:34px;"></th><th style="width:190px;">표준 담보</th>
+              <th style="width:90px;">① 일반</th><th style="width:90px;">① 실손</th>
+              <th style="width:80px;">② 개월/건</th><th style="width:100px;">③ 개월/금액</th>
+              <th>원문</th>
+            </tr></thead>
+            <tbody id="impPrevBody"></tbody>
+          </table>
+        </div>
+        <div class="imp-foot">
+          <div class="info" id="impInfo"></div>
+          <div>
+            <button type="button" class="btn-import" id="impCancel">취소</button>
+            <button type="button" class="btn-save" id="impApply">이 내용으로 교체</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <script src="assets/supabase-client.js"></script>
@@ -137,9 +259,11 @@ async function loadLimits(){
   limits = (data || []).map(function(r){
     return {
       id: r.id, insurer: r.insurer, coverage_name: r.coverage_name, coverage_row: r.coverage_row,
-      max_total_limit: r.max_total_limit, count_limit_months: r.count_limit_months,
+      max_total_limit: r.max_total_limit, max_total_limit_silson: r.max_total_limit_silson ?? null,
+      count_limit_months: r.count_limit_months,
       count_limit_count: r.count_limit_count, amount_limit_months: r.amount_limit_months,
-      amount_limit_amount: r.amount_limit_amount, _isNew: false, _dirty: false, _deleted: false
+      amount_limit_amount: r.amount_limit_amount, note: r.note || "",
+      _isNew: false, _dirty: false, _deleted: false
     };
   });
   pendingInsurers = pendingInsurers.filter(function(name){
@@ -247,19 +371,20 @@ function renderTable(){
   const tbody = document.getElementById("sheetBody");
   tbody.innerHTML = "";
   if(!selectedInsurer){
-    tbody.innerHTML = '<tr class="empty-row"><td colspan="5">보험사를 먼저 선택하거나 추가하세요.</td></tr>';
+    tbody.innerHTML = '<tr class="empty-row"><td colspan="7">보험사를 먼저 선택하거나 추가하세요.</td></tr>';
     return;
   }
   const rows = visibleRowsForSelected();
   rows.forEach(function(row){ tbody.appendChild(buildRow(row)); });
   const addRowTr = document.createElement("tr");
   const addRowTd = document.createElement("td");
-  addRowTd.colSpan = 5;
+  addRowTd.colSpan = 7;
   addRowTd.className = "add-row";
   addRowTd.textContent = "+ 담보 추가";
   addRowTd.addEventListener("click", function(){ addCoverageRow(); });
   addRowTr.appendChild(addRowTd);
   tbody.appendChild(addRowTr);
+  if(typeof window.__wpRefreshSrcBar === "function") window.__wpRefreshSrcBar();
 }
 
 function buildRow(row){
@@ -306,6 +431,26 @@ function buildRow(row){
   });
   tdMax.appendChild(maxInput);
   tr.appendChild(tdMax);
+
+  const tdSil = document.createElement("td");
+  tdSil.className = "col-num";
+  const silInput = document.createElement("input");
+  silInput.type = "text";
+  silInput.inputMode = "numeric";
+  silInput.value = formatAmount(row.max_total_limit_silson);
+  silInput.placeholder = "-";
+  silInput.addEventListener("focus", function(){ silInput.value = row.max_total_limit_silson ?? ""; });
+  silInput.addEventListener("blur", function(){
+    row.max_total_limit_silson = numOrNull(silInput.value);
+    silInput.value = formatAmount(row.max_total_limit_silson);
+  });
+  silInput.addEventListener("input", function(){
+    silInput.value = silInput.value.replace(/[^0-9,]/g, "");
+    row._dirty = true;
+    setDirty(true);
+  });
+  tdSil.appendChild(silInput);
+  tr.appendChild(tdSil);
 
   const tdCount = document.createElement("td");
   const countPair = document.createElement("div");
@@ -386,6 +531,22 @@ function buildRow(row){
   tdAmount.appendChild(amountPair);
   tr.appendChild(tdAmount);
 
+  const tdNote = document.createElement("td");
+  tdNote.className = "col-note";
+  const noteInput = document.createElement("input");
+  noteInput.type = "text";
+  noteInput.value = row.note || "";
+  noteInput.placeholder = "-";
+  noteInput.title = row.note || "";
+  noteInput.addEventListener("input", function(){
+    row.note = noteInput.value;
+    noteInput.title = noteInput.value;
+    row._dirty = true;
+    setDirty(true);
+  });
+  tdNote.appendChild(noteInput);
+  tr.appendChild(tdNote);
+
   const tdDel = document.createElement("td");
   tdDel.className = "col-del";
   const delBtn = document.createElement("button");
@@ -412,8 +573,8 @@ function buildRow(row){
 function addCoverageRow(){
   const row = {
     id: null, insurer: selectedInsurer, coverage_name: "", coverage_row: null,
-    max_total_limit: null, count_limit_months: null, count_limit_count: null,
-    amount_limit_months: null, amount_limit_amount: null,
+    max_total_limit: null, max_total_limit_silson: null, count_limit_months: null, count_limit_count: null,
+    amount_limit_months: null, amount_limit_amount: null, note: "",
     _isNew: true, _dirty: true, _deleted: false
   };
   limits.push(row);
@@ -464,23 +625,42 @@ async function saveAll(){
       const payload = inserts.map(function(r){
         return {
           insurer: r.insurer, coverage_name: r.coverage_name, coverage_row: r.coverage_row,
-          max_total_limit: r.max_total_limit, count_limit_months: r.count_limit_months,
+          max_total_limit: r.max_total_limit, max_total_limit_silson: r.max_total_limit_silson,
+          count_limit_months: r.count_limit_months,
           count_limit_count: r.count_limit_count, amount_limit_months: r.amount_limit_months,
-          amount_limit_amount: r.amount_limit_amount, created_by: session ? session.user.id : null
+          amount_limit_amount: r.amount_limit_amount, note: r.note || null,
+          created_by: session ? session.user.id : null
         };
       });
-      const { error } = await supabaseClient.from("other_company_limits").insert(payload);
+      let { error } = await supabaseClient.from("other_company_limits").insert(payload);
+      if(error && /max_total_limit_silson|note/i.test(error.message || "")){
+        // DB에 아직 "실손가입자 한도 / 메모" 칸이 없는 경우 -- 나머지만 저장한다
+        const slim = payload.map(function(o){
+          const c = Object.assign({}, o); delete c.max_total_limit_silson; delete c.note; return c;
+        });
+        const again = await supabaseClient.from("other_company_limits").insert(slim);
+        error = again.error;
+        if(!error) showMsg("저장했지만 실손가입자 한도·메모는 저장되지 않았습니다. (관리자 설정 필요)", "err");
+      }
       if(error) throw error;
     }
 
     for(const r of updates){
       const payload = {
         insurer: r.insurer, coverage_name: r.coverage_name, coverage_row: r.coverage_row,
-        max_total_limit: r.max_total_limit, count_limit_months: r.count_limit_months,
+        max_total_limit: r.max_total_limit, max_total_limit_silson: r.max_total_limit_silson,
+        count_limit_months: r.count_limit_months,
         count_limit_count: r.count_limit_count, amount_limit_months: r.amount_limit_months,
-        amount_limit_amount: r.amount_limit_amount, updated_at: new Date().toISOString()
+        amount_limit_amount: r.amount_limit_amount, note: r.note || null,
+        updated_at: new Date().toISOString()
       };
-      const { error } = await supabaseClient.from("other_company_limits").update(payload).eq("id", r.id);
+      let { error } = await supabaseClient.from("other_company_limits").update(payload).eq("id", r.id);
+      if(error && /max_total_limit_silson|note/i.test(error.message || "")){
+        const slim = Object.assign({}, payload);
+        delete slim.max_total_limit_silson; delete slim.note;
+        const again = await supabaseClient.from("other_company_limits").update(slim).eq("id", r.id);
+        error = again.error;
+      }
       if(error) throw error;
     }
 
@@ -502,6 +682,688 @@ document.getElementById("logoutLink").addEventListener("click", async (e)=>{
   e.preventDefault();
   await logout();
 });
+
+/* =========================================================================
+   당타사한도 파일로 불러오기
+   - 엑셀(.xlsx) / CSV / 글자가 들어있는 PDF / 붙여넣은 표 를 읽어서
+     "표준 담보 36개"에 맞춰 자동으로 잡아준다.
+   - 보험사마다 양식이 달라서, 어느 칸이 무엇인지는 화면에서 지정할 수 있게 하고
+     제목 줄의 낱말로 최대한 미리 맞춰 둔다.
+   - 읽은 결과는 반드시 미리보기로 확인한 뒤에만 반영한다.
+   ========================================================================= */
+(function(){
+  if(typeof pdfjsLib !== "undefined"){
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.6.347/pdf.worker.min.js";
+  }
+
+  /* ---------- 담보 찾기 규칙 ----------
+     must: 모두 들어있어야 함 / any: 하나라도 있으면 됨 / none: 하나라도 있으면 제외 */
+  // 진단비 계열에서 공통으로 빼는 말 (통원·입원·수술·응급실 등은 진단비가 아니다)
+  const DN = ["통원","입원","수술","중환자","응급실","내원","약제","혈전","산정특례","등급","교통","거주","주요치료","치료비","합산한도","일당","면제","재활","생활비","로봇"];
+  function dn(extra){ return DN.concat(extra || []); }
+  const COV_RULES = [
+    {row:9,  must:["실손"], any:["입원"], none:["통원"]},
+    {row:10, must:["실손"], any:["통원"], none:[]},
+    {row:12, any:["유사암","소액암"], none:dn(["항암","방사선","유방","갑상선","피부"])},
+    {row:11, any:["일반암","암진단","통합암","진단일반암","암진단비"],
+             none:dn(["유사암","소액암","전이","재발","이차","갑상선","피부","유방","방사선","항암","간병","통합전이","계속","신재진단","고액치료비"])},
+    {row:14, any:["표적항암","고액항암","고액치료비암","표적"], none:["통원","입원","합산한도"]},
+    {row:13, any:["항암방사선","방사선및약물","항암약물","항암방사선약물"],
+             none:["표적","양성자","세기조절","중입자","카티","호르몬","유사암"]},
+    {row:17, any:["뇌출혈"], none:dn()},
+    {row:16, any:["뇌졸중"], none:dn()},
+    {row:15, any:["뇌혈관"], none:dn(["심장","심뇌"])},
+    {row:20, any:["급성심근경색","심근경색"], none:dn()},
+    {row:19, any:["허혈"], none:dn(["심뇌"])},
+    {row:18, any:["부정맥"], none:dn()},
+    {row:23, any:["1종수술","일종수술"], none:[]},
+    {row:24, any:["2종수술","이종수술"], none:[]},
+    {row:25, any:["3종수술","삼종수술","종수술비3종"], none:[]},
+    {row:26, any:["4종수술"], none:[]},
+    {row:27, any:["5종수술"], none:[]},
+    {row:22, must:["수술"], any:["재해","상해"],
+             none:["1종","2종","3종","4종","5종","암","뇌","심장","로봇","관혈","내시경","복강경","이식","유방"]},
+    {row:21, must:["수술"], any:["질병"],
+             none:["1종","2종","3종","4종","5종","암","뇌","심장","재해","상해","로봇","관혈","내시경","복강경","이식","유방","동반입원"]},
+    {row:30, must:["간병"], any:["질병"], none:["간호간병"]},
+    {row:31, must:["간병"], any:["재해","상해"], none:["간호간병"]},
+    {row:28, any:["질병일당"], none:["간병","간호","암","뇌","허혈","심장","중환자","상급","종합병원","요양","인실","치매"]},
+    {row:29, any:["상해일당","재해일당"], none:["간병","간호","암","뇌","허혈","심장","중환자","상급","종합병원","요양","인실","치매"]},
+    {row:28, must:["입원"], any:["질병입원","질병일당","입원비","입원일당"],
+             none:["간병","간호","암","뇌","허혈","심장","중환자","상급","종합병원","요양","인실","집중","치매","장기요양","동반"]},
+    {row:29, must:["입원"], any:["재해입원","상해입원","상해일당","재해일당","입원비","입원일당"],
+             none:["간병","간호","암","뇌","허혈","심장","중환자","상급","종합병원","요양","인실","집중","치매","장기요양","동반"]},
+    {row:32, must:["사망"], any:["질병","일반"], none:["면제"]},
+    {row:33, must:["사망"], any:["재해","상해"], none:["면제"]},
+    {row:34, must:["장해"], any:["질병"], none:["월지급"]},
+    {row:35, must:["장해"], any:["재해","상해"], none:["월지급"]},
+    {row:36, any:["교통사고처리"], none:[]},
+    {row:37, any:["변호사"], none:[]},
+    {row:41, any:["화재벌금"], none:[]},
+    {row:38, any:["벌금"], none:["화재"]},
+    {row:39, any:["자동차사고부상","부상치료비"], none:[]},
+    {row:40, any:["배상책임","일상생활배상"], none:[]},
+    {row:42, any:["화상"], none:["재활"]},
+    {row:43, any:["골절"], none:["재활","수술","치아파절"]},
+    {row:44, any:["깁스"], none:[]}
+  ];
+
+  function covLabel(row){
+    const f = STANDARD_COVERAGES.find(function(d){ return d[0] === row; });
+    return f ? f[2] : "";
+  }
+  function normTxt(v){
+    return String(v == null ? "" : v).toLowerCase()
+      .replace(/\s+/g, "")
+      .replace(/[0-9]+\s*세/g, "")
+      .replace(/[0-9]+\s*급/g, "")
+      .replace(/[()[\]{}<>·․・,，、。．:：;；'"“”‘’~～\-_+*%#&|/\\]/g, "");
+  }
+  function matchCoverages(text){
+    const n = normTxt(String(text == null ? "" : text).replace(/\([^)]*제외[^)]*\)/g, " "));
+    if(!n) return [];
+    // 우리 표준 담보명 그대로 적혀 있으면 그것만 쓴다 (다시 불러오기·직접 만든 표에 쓰임)
+    const exact = STANDARD_COVERAGES.find(function(d){ return normTxt(d[2]) === n; });
+    if(exact) return [exact[0]];
+    const out = [];
+    COV_RULES.forEach(function(rule){
+      if(rule.none && rule.none.some(function(k){ return n.indexOf(k) >= 0; })) return;
+      if(rule.must && !rule.must.every(function(k){ return n.indexOf(k) >= 0; })) return;
+      if(rule.any && rule.any.length && !rule.any.some(function(k){ return n.indexOf(k) >= 0; })) return;
+      if(out.indexOf(rule.row) === -1) out.push(rule.row);
+    });
+    return out;
+  }
+
+  /* ---------- 금액 읽기 (결과는 만원 단위) ---------- */
+  function stripNonAmount(s){
+    return String(s == null ? "" : s)
+      .replace(/(\d)[,，](\d)/g, "$1$2").replace(/(\d)[,，](\d)/g, "$1$2")
+      .replace(/[0-9]+\s*[~\-]\s*[0-9]+\s*세/g, " ")
+      .replace(/[0-9]+\s*세/g, " ").replace(/[0-9]+\s*급/g, " ")
+      .replace(/[0-9]+\s*개월/g, " ").replace(/[0-9]+\s*일/g, " ")
+      .replace(/[0-9]+\s*인실/g, " ").replace(/[0-9]+\s*회/g, " ")
+      .replace(/[0-9]+\s*년/g, " ").replace(/[0-9]+\s*개\s*회사/g, " ")
+      .replace(/[0-9]+\s*건/g, " ").replace(/[0-9]+\s*종/g, " ")
+      .replace(/[0-9]+\s*%/g, " ").replace(/[0-9]+\s*\)/g, " ");
+  }
+  function amountListOf(raw){
+    const s = stripNonAmount(raw);
+    if(!s.trim()) return [];
+    const out = [];
+    s.split(/[\/\n·,，]/).forEach(function(seg){
+      // "8천 초과시 불가", "3억이상 불가조건" 같은 조건 문구는 한도 금액이 아니다
+      if(/불가|초과시|조건|심사|승인|불가능/.test(seg)) return;
+      const re = /(\d+(?:\.\d+)?)\s*(억|천만|백만|천|만원|만|원)?/g;
+      let m, sum = 0, found = false;
+      while((m = re.exec(seg)) !== null){
+        if(!m[1]) continue;
+        const num = parseFloat(m[1]);
+        if(!isFinite(num)) continue;
+        const unit = m[2] || "";
+        let v;
+        if(unit === "억") v = num * 10000;
+        else if(unit === "천만") v = num * 1000;
+        else if(unit === "백만") v = num * 100;
+        else if(unit === "천") v = num * 1000;
+        else if(unit === "만" || unit === "만원") v = num;
+        else if(unit === "원") v = num / 10000;
+        else v = num;
+        sum += v; found = true;
+      }
+      if(found && sum > 0) out.push(Math.round(sum));
+    });
+    return out;
+  }
+  // 나이·직업급수 등으로 값이 여러 개면 "가장 낮은 값"을 쓴다 (합의된 기준)
+  function amountOf(raw){
+    const list = amountListOf(raw);
+    return list.length ? Math.min.apply(null, list) : null;
+  }
+  function countOf(raw){
+    const s = String(raw == null ? "" : raw);
+    let m = s.match(/(\d+)\s*(?:건|개\s*회사|개사|회사)/);
+    if(m) return Number(m[1]);
+    m = s.match(/^\s*(\d+)\s*$/);
+    return m ? Number(m[1]) : null;
+  }
+  function monthsOf(raw){
+    const m = String(raw == null ? "" : raw).match(/(\d+)\s*개월/);
+    return m ? Number(m[1]) : null;
+  }
+  // "뇌혈관질환 1억, 뇌졸중 8천, 뇌출혈 2억" 처럼 한 칸에 담보+금액이 여러 쌍 들어있는 경우
+  function pairsOf(raw){
+    const text = String(raw == null ? "" : raw);
+    if(!text.trim()) return [];
+    const parts = text.split(/[,，\/\n]/);
+    const out = [];
+    parts.forEach(function(part){
+      if(!part.trim()) return;
+      const rows = matchCoverages(part);
+      const amt = amountOf(part);
+      if(rows.length === 1 && amt != null) out.push({ rows: rows, amount: amt, src: part.trim() });
+    });
+    return out.length >= 2 ? out : [];
+  }
+
+  /* ---------- 파일에서 표 뽑아내기 ---------- */
+  function cellText(v){
+    if(v == null) return "";
+    if(typeof v === "object"){
+      if(Array.isArray(v.richText)) return v.richText.map(function(t){ return t.text; }).join("");
+      if(v.text != null) return String(v.text);
+      if(v.result != null) return String(v.result);
+      if(v instanceof Date) return v.toISOString().slice(0,10);
+      return "";
+    }
+    return String(v);
+  }
+  async function gridFromXlsx(buf){
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(buf);
+    const sheets = [];
+    wb.eachSheet(function(ws){
+      const rows = [];
+      let maxCol = 0;
+      ws.eachRow({ includeEmpty:false }, function(r){
+        const cells = [];
+        for(let c = 1; c <= Math.max(ws.columnCount, 1); c++) cells.push(cellText(r.getCell(c).value).trim());
+        while(cells.length && !cells[cells.length-1]) cells.pop();
+        if(cells.join("").trim()){ rows.push(cells); maxCol = Math.max(maxCol, cells.length); }
+      });
+      rows.forEach(function(r){ while(r.length < maxCol) r.push(""); });
+      if(rows.length) sheets.push({ name: ws.name, rows: rows });
+    });
+    return sheets;
+  }
+  async function gridFromPdf(buf){
+    const doc = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+    const sheets = [];
+    for(let p = 1; p <= doc.numPages; p++){
+      const page = await doc.getPage(p);
+      const tc = await page.getTextContent();
+      const lines = {};
+      tc.items.forEach(function(it){
+        if(!it.str || !it.str.trim()) return;
+        const x = it.transform[4], y = it.transform[5];
+        const key = Math.round(y / 4) * 4;
+        if(!lines[key]) lines[key] = [];
+        lines[key].push({ x: x, w: it.width || (it.str.length * 5), s: it.str });
+      });
+      const keys = Object.keys(lines).map(Number).sort(function(a,b){ return b - a; });
+      const rows = [];
+      let maxCol = 0;
+      keys.forEach(function(k){
+        const items = lines[k].sort(function(a,b){ return a.x - b.x; });
+        const cells = [];
+        let cur = "", lastEnd = null;
+        items.forEach(function(it){
+          if(lastEnd !== null && (it.x - lastEnd) > 8){ cells.push(cur.trim()); cur = ""; }
+          cur += it.s;
+          lastEnd = it.x + it.w;
+        });
+        if(cur.trim()) cells.push(cur.trim());
+        if(cells.join("").trim()){ rows.push(cells); maxCol = Math.max(maxCol, cells.length); }
+      });
+      rows.forEach(function(r){ while(r.length < maxCol) r.push(""); });
+      if(rows.length) sheets.push({ name: p + "페이지", rows: rows });
+    }
+    return sheets;
+  }
+  function gridFromText(text){
+    const lines = String(text || "").replace(/\r/g, "").split("\n").filter(function(l){ return l.trim(); });
+    if(!lines.length) return [];
+    const sep = lines[0].indexOf("\t") >= 0 ? "\t" : ",";
+    let maxCol = 0;
+    const rows = lines.map(function(l){
+      const cells = l.split(sep).map(function(c){ return c.trim().replace(/^"|"$/g, ""); });
+      maxCol = Math.max(maxCol, cells.length);
+      return cells;
+    });
+    rows.forEach(function(r){ while(r.length < maxCol) r.push(""); });
+    return [{ name: "붙여넣기", rows: rows }];
+  }
+
+  /* ---------- 칸 역할 ---------- */
+  const ROLES = [
+    ["", "— 사용 안 함 —"],
+    ["name", "담보명"],
+    ["main", "① 합산한도 (일반)"],
+    ["silson", "① 합산한도 (실손가입자)"],
+    ["months", "기간 (②③ 공통 개월)"],
+    ["m2", "② 개월"],
+    ["c2", "② 건수"],
+    ["m3", "③ 개월"],
+    ["a3", "③ 금액"],
+    ["cond", "제한조건 (건수/금액 자동)"],
+    ["note", "메모"]
+  ];
+  const ROLE_HINTS = [
+    ["name",   ["담보명","당사담보","급부","담보","구분"]],
+    ["silson", ["실손가입자","실손 o","실손o","실손가입"]],
+    ["a3",     ["제한금액","초과금액","집중금액"]],
+    ["main",   ["실손 x","실손x","실손미가입","업계합산","타사합산","생손보합산","생∙손보합산","생·손보합산","동업타사","누적한도","누적 한도","합산한도","보험권합산","가입한도","금액"]],
+    ["c2",     ["회사수","건수"]],
+    ["months", ["적용기간","단기집중"]],
+    ["cond",   ["제한조건"]],
+    ["note",   ["비고"]]
+  ];
+
+  let impSheets = [];
+  let impSheetIdx = 0;
+  let impHeaderIdx = 0;
+  let impRoles = [];
+  let impPreview = [];
+
+  const $ = function(id){ return document.getElementById(id); };
+  function openImport(){
+    if(!selectedInsurer){ alert("먼저 보험사 탭을 고르거나 추가해주세요."); return; }
+    $("impInsurer").textContent = selectedInsurer;
+    $("impStep2").style.display = "none";
+    $("impStep3").style.display = "none";
+    $("impFile").value = "";
+    $("impPaste").value = "";
+    $("impBg").classList.add("on");
+  }
+  function closeImport(){ $("impBg").classList.remove("on"); }
+
+  async function loadSheets(sheets, allDefault){
+    $("impAllSheets").checked = !!allDefault;
+    impSheets = sheets.filter(function(s){ return s.rows && s.rows.length; });
+    if(!impSheets.length){ alert("표를 찾지 못했습니다. 다른 형식으로 올려주시거나, 표를 복사해서 붙여넣어 주세요."); return; }
+    impSheetIdx = 0;
+    const sel = $("impSheet");
+    sel.innerHTML = impSheets.map(function(s,i){ return '<option value="'+i+'">'+s.name+" ("+s.rows.length+"줄)</option>"; }).join("");
+    $("impStep2").style.display = "block";
+    $("impStep3").style.display = "none";
+    pickSheet(0);
+  }
+  function guessHeaderRow(rows){
+    let best = 0, bestScore = 0;
+    for(let i = 0; i < Math.min(rows.length, 25); i++){
+      const joined = rows[i].join(" ").toLowerCase().replace(/\s+/g,"");
+      let score = 0;
+      ROLE_HINTS.forEach(function(h){
+        if(h[1].some(function(k){ return joined.indexOf(k.replace(/\s+/g,"")) >= 0; })) score++;
+      });
+      if(score > bestScore){ bestScore = score; best = i; }
+    }
+    return bestScore >= 2 ? best : 0;
+  }
+  function guessRoles(headerCells){
+    const roles = headerCells.map(function(){ return ""; });
+    const used = {};
+    headerCells.forEach(function(cell, i){
+      const t = String(cell || "").toLowerCase().replace(/\s+/g, "");
+      if(!t) return;
+      for(const h of ROLE_HINTS){
+        const role = h[0];
+        if(used[role] && role !== "note") continue;
+        if(h[1].some(function(k){ return t.indexOf(k.replace(/\s+/g,"")) >= 0; })){
+          roles[i] = role; used[role] = true; return;
+        }
+      }
+    });
+    if(roles.indexOf("name") === -1){
+      for(let i = 0; i < roles.length; i++){ if(!roles[i]){ roles[i] = "name"; break; } }
+    }
+    return roles;
+  }
+  function pickSheet(idx){
+    impSheetIdx = idx;
+    const rows = impSheets[idx].rows;
+    const hsel = $("impHeaderRow");
+    hsel.innerHTML = rows.slice(0, 30).map(function(r,i){
+      const t = r.join(" | ").slice(0, 60);
+      return '<option value="'+i+'">'+(i+1)+"줄: "+t.replace(/</g,"&lt;")+"</option>";
+    }).join("");
+    impHeaderIdx = guessHeaderRow(rows);
+    hsel.value = String(impHeaderIdx);
+    impRoles = guessRoles(rows[impHeaderIdx] || []);
+    renderGrid();
+  }
+  function renderGrid(){
+    const rows = impSheets[impSheetIdx].rows;
+    const colCount = rows.reduce(function(a,r){ return Math.max(a, r.length); }, 0);
+    while(impRoles.length < colCount) impRoles.push("");
+    let html = "<thead><tr><th></th>";
+    for(let c = 0; c < colCount; c++){
+      html += "<th><select data-col='"+c+"'>" + ROLES.map(function(r){
+        return '<option value="'+r[0]+'"'+(impRoles[c] === r[0] ? " selected" : "")+">"+r[1]+"</option>";
+      }).join("") + "</select></th>";
+    }
+    html += "</tr></thead><tbody>";
+    rows.slice(0, 60).forEach(function(r, i){
+      html += "<tr"+(i === impHeaderIdx ? " class='hdr-row'" : "")+"><td>"+(i+1)+"</td>";
+      for(let c = 0; c < colCount; c++){
+        html += "<td>" + String(r[c] || "").replace(/</g,"&lt;").slice(0,60) + "</td>";
+      }
+      html += "</tr>";
+    });
+    html += "</tbody>";
+    const grid = $("impGrid");
+    grid.innerHTML = html;
+    grid.querySelectorAll("select").forEach(function(sel){
+      sel.addEventListener("change", function(){ impRoles[Number(sel.dataset.col)] = sel.value; });
+    });
+  }
+
+  function colsFor(role){
+    const out = [];
+    impRoles.forEach(function(r, i){ if(r === role) out.push(i); });
+    return out;
+  }
+  function pick(cells, role){
+    const idxs = colsFor(role);
+    for(const i of idxs){ if(cells[i] && String(cells[i]).trim()) return String(cells[i]).trim(); }
+    return "";
+  }
+  // PDF에서 한 칸의 내용이 두 줄로 쪼개진 경우(윗줄=담보명, 아랫줄=금액)를 이어 붙인다
+  function mergeSplitLines(rows, startIdx){
+    const work = rows.map(function(r){ return r.slice(); });
+    const mainCols = colsFor("main");
+    if(!mainCols.length) return work;
+    for(let i = startIdx; i < work.length - 1; i++){
+      const aName = pick(work[i], "name"), aMain = pick(work[i], "main");
+      if(!aName || aMain) continue;
+      if(!matchCoverages(aName).length) continue;
+      for(let k = i + 1; k <= Math.min(i + 2, work.length - 1); k++){
+        const bName = pick(work[k], "name"), bMain = pick(work[k], "main");
+        if(bMain) break;
+        if(!bName) continue;
+        if(matchCoverages(bName).length) break;
+        if(!/^[\s0-9.,억천백만원이하초과미만~\-]+$/.test(bName)) break;   // 금액만 적힌 줄일 때만
+        if(amountOf(bName) == null) continue;
+        work[i][mainCols[0]] = bName;   // 아랫줄의 금액을 윗줄 담보에 붙여준다
+        work[k] = work[k].map(function(){ return ""; });
+        break;
+      }
+    }
+    return work;
+  }
+  function buildPreview(){
+    const defMonths = Number(String($("impDefMonths").value || "").replace(/[^0-9]/g, "")) || null;
+    const useAll = $("impAllSheets").checked;
+    const byRow = {};
+    const unmatched = [];
+
+    const tasks = [];
+    if(useAll){
+      impSheets.forEach(function(sh, si){
+        tasks.push({ rows: sh.rows, start: si === impSheetIdx ? impHeaderIdx + 1 : 0 });
+      });
+    } else {
+      tasks.push({ rows: impSheets[impSheetIdx].rows, start: impHeaderIdx + 1 });
+    }
+
+    tasks.forEach(function(task){
+    const rows = mergeSplitLines(task.rows, task.start);
+    for(let i = task.start; i < rows.length; i++){
+      const cells = rows[i];
+      const nameTxt = pick(cells, "name");
+      const mainTxt = pick(cells, "main");
+      const silTxt  = pick(cells, "silson");
+      const condTxt = pick(cells, "cond");
+      const noteTxt = pick(cells, "note");
+      const monthsCommon = monthsOf(pick(cells, "months")) || defMonths;
+      let m2 = monthsOf(pick(cells, "m2")) || monthsCommon;
+      let m3 = monthsOf(pick(cells, "m3")) || monthsCommon;
+      let c2 = countOf(pick(cells, "c2"));
+      let a3 = amountOf(pick(cells, "a3"));
+
+      if(condTxt){
+        if(/건/.test(condTxt)) c2 = countOf(condTxt);
+        else { const v = amountOf(condTxt); if(v != null) a3 = v; }
+      }
+
+      const srcLine = [nameTxt, mainTxt, silTxt, condTxt].filter(Boolean).join(" | ");
+      const pairs = pairsOf(mainTxt);
+      const entries = [];
+      if(pairs.length){
+        pairs.forEach(function(pr){
+          entries.push({ rows: pr.rows, main: pr.amount, sil: null, src: nameTxt ? (nameTxt + " — " + pr.src) : pr.src });
+        });
+      } else {
+        const covs = matchCoverages(nameTxt);
+        const mainVal = amountOf(mainTxt);
+        const silVal = amountOf(silTxt);
+        if(!covs.length){
+          if(nameTxt && (mainVal != null || silVal != null || c2 != null || a3 != null)) unmatched.push(nameTxt);
+        } else if(mainVal == null && silVal == null && c2 == null && a3 == null){
+          /* 숫자가 하나도 없는 줄은 건너뛴다 */
+        } else {
+          entries.push({ rows: covs, main: mainVal, sil: silVal, src: srcLine });
+        }
+      }
+
+      entries.forEach(function(e){
+        e.rows.forEach(function(rw){
+          const cur = byRow[rw];
+          const next = {
+            row: rw, max: e.main, sil: e.sil,
+            m2: (c2 != null ? m2 : null), c2: c2,
+            m3: (a3 != null ? m3 : null), a3: a3,
+            note: noteTxt || "", src: e.src, use: true
+          };
+          if(!cur){ byRow[rw] = next; return; }
+          // 같은 담보가 여러 줄에 나오면 더 엄격한(작은) 값으로 모은다
+          const low = function(a,b){ if(a == null) return b; if(b == null) return a; return Math.min(a,b); };
+          cur.max = low(cur.max, next.max);
+          cur.sil = low(cur.sil, next.sil);
+          cur.c2  = low(cur.c2,  next.c2);
+          cur.a3  = low(cur.a3,  next.a3);
+          cur.m2  = cur.m2 != null ? cur.m2 : next.m2;
+          cur.m3  = cur.m3 != null ? cur.m3 : next.m3;
+          if(next.note && cur.note.indexOf(next.note) === -1) cur.note = (cur.note ? cur.note + " / " : "") + next.note;
+          if(next.src && cur.src.indexOf(next.src) === -1) cur.src = cur.src + "  ·  " + next.src;
+        });
+      });
+    }
+    });
+
+    impPreview = Object.keys(byRow).map(function(k){ return byRow[k]; })
+      .sort(function(a,b){ return a.row - b.row; });
+    renderPreview(unmatched);
+  }
+  function fmt(n){ return (n == null || n === "") ? "-" : Number(n).toLocaleString("ko-KR"); }
+  function renderPreview(unmatched){
+    const tbody = $("impPrevBody");
+    if(!impPreview.length){
+      tbody.innerHTML = '<tr><td colspan="7" style="padding:16px;color:#c0392b;">읽어낸 담보가 없습니다. 제목 줄과 칸 지정을 다시 확인해주세요.</td></tr>';
+    } else {
+      tbody.innerHTML = impPreview.map(function(e, i){
+        return "<tr>"
+          + '<td><input type="checkbox" data-i="'+i+'"'+(e.use ? " checked" : "")+"></td>"
+          + "<td><select data-sel='"+i+"'>" + buildCoverageOptionsHtml(e.row) + "</select></td>"
+          + '<td class="num">'+fmt(e.max)+"</td>"
+          + '<td class="num">'+fmt(e.sil)+"</td>"
+          + '<td class="num">'+(e.c2 != null ? (e.m2 != null ? e.m2+"개월/" : "")+e.c2+"건" : "-")+"</td>"
+          + '<td class="num">'+(e.a3 != null ? (e.m3 != null ? e.m3+"개월/" : "")+fmt(e.a3) : "-")+"</td>"
+          + '<td class="src">'+String(e.src || "").replace(/</g,"&lt;").slice(0,120)+"</td>"
+          + "</tr>";
+      }).join("");
+      tbody.querySelectorAll("input[type=checkbox]").forEach(function(cb){
+        cb.addEventListener("change", function(){ impPreview[Number(cb.dataset.i)].use = cb.checked; });
+      });
+      tbody.querySelectorAll("select[data-sel]").forEach(function(sel){
+        sel.addEventListener("change", function(){
+          impPreview[Number(sel.dataset.sel)].row = sel.value ? Number(sel.value) : null;
+        });
+      });
+    }
+    const uniq = [];
+    (unmatched || []).forEach(function(u){ if(u && uniq.indexOf(u) === -1 && uniq.length < 12) uniq.push(u); });
+    $("impInfo").innerHTML = "읽은 담보 " + impPreview.length + "개"
+      + (uniq.length ? ' · <span class="imp-warn">표준 담보에 없어서 건너뛴 항목: ' + uniq.map(function(u){ return u.replace(/</g,"&lt;").slice(0,18); }).join(", ") + " …</span>" : "");
+    $("impStep3").style.display = "block";
+  }
+
+  async function applyPreview(){
+    const picked = impPreview.filter(function(e){ return e.use && e.row; });
+    if(!picked.length){ alert("적용할 담보가 없습니다."); return; }
+    if(!confirm(selectedInsurer + "의 기존 한도를 모두 지우고, 읽어낸 " + picked.length + "개로 교체합니다.\n계속할까요?\n\n(아직 저장되지는 않습니다 — 표에서 확인한 뒤 “변경사항 저장”을 눌러야 반영됩니다)")) return;
+
+    for(let i = limits.length - 1; i >= 0; i--){
+      const r = limits[i];
+      if(r.insurer !== selectedInsurer) continue;
+      if(r._isNew) limits.splice(i, 1);
+      else r._deleted = true;
+    }
+    picked.forEach(function(e){
+      limits.push({
+        id: null, insurer: selectedInsurer,
+        coverage_name: covLabel(e.row), coverage_row: e.row,
+        max_total_limit: e.max, max_total_limit_silson: e.sil,
+        count_limit_months: (e.c2 != null ? e.m2 : null), count_limit_count: e.c2,
+        amount_limit_months: (e.a3 != null ? e.m3 : null), amount_limit_amount: e.a3,
+        note: e.note || "",
+        _isNew: true, _dirty: true, _deleted: false
+      });
+    });
+    setDirty(true);
+    renderTabs();
+    renderTable();
+    closeImport();
+    if(typeof window.__wpSaveImportedSource === "function") window.__wpSaveImportedSource();
+    showMsg("파일에서 " + picked.length + "개 담보를 읽어 왔습니다. 확인 후 “변경사항 저장”을 눌러주세요.", "ok");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  /* ---------- 연결 ---------- */
+  $("importBtn").addEventListener("click", openImport);
+  $("impClose").addEventListener("click", closeImport);
+  $("impCancel").addEventListener("click", closeImport);
+  $("impBg").addEventListener("click", function(e){ if(e.target === $("impBg")) closeImport(); });
+  $("impSheet").addEventListener("change", function(){ pickSheet(Number($("impSheet").value)); });
+  $("impHeaderRow").addEventListener("change", function(){
+    impHeaderIdx = Number($("impHeaderRow").value);
+    impRoles = guessRoles(impSheets[impSheetIdx].rows[impHeaderIdx] || []);
+    renderGrid();
+  });
+  $("impBuildBtn").addEventListener("click", buildPreview);
+  $("impApply").addEventListener("click", applyPreview);
+  $("impPasteBtn").addEventListener("click", function(){
+    const sheets = gridFromText($("impPaste").value);
+    if(!sheets.length){ alert("붙여넣은 내용이 없습니다."); return; }
+    loadSheets(sheets, false);
+  });
+  $("impFile").addEventListener("change", async function(){
+    const file = $("impFile").files && $("impFile").files[0];
+    if(!file) return;
+    const name = file.name.toLowerCase();
+    if(typeof window.__wpRememberImportFile === "function") window.__wpRememberImportFile(file);
+    try{
+      if(/\.(xlsx|xlsm|xls)$/.test(name)){
+        if(typeof ExcelJS === "undefined") throw new Error("엑셀 읽기 기능을 불러오지 못했습니다. 새로고침 후 다시 시도해주세요.");
+        loadSheets(await gridFromXlsx(await file.arrayBuffer()), false);
+      } else if(/\.pdf$/.test(name)){
+        if(typeof pdfjsLib === "undefined") throw new Error("PDF 읽기 기능을 불러오지 못했습니다. 새로고침 후 다시 시도해주세요.");
+        loadSheets(await gridFromPdf(await file.arrayBuffer()), true);
+      } else if(/\.(csv|txt)$/.test(name)){
+        loadSheets(gridFromText(await file.text()), false);
+      } else {
+        alert("엑셀(.xlsx) · CSV · PDF만 읽을 수 있습니다.\n사진이나 캡처 이미지는 글자를 읽지 못합니다.");
+      }
+    }catch(err){
+      alert("파일을 읽지 못했습니다: " + (err && err.message ? err.message : err));
+    }
+  });
+})();
+
+
+/* =========================================================================
+   원본 파일 -- 보험사에서 받은 당타사한도 파일(이미지·엑셀·PDF)을 보관해 두면
+   보장분석표에서 경고 칸에 마우스를 올렸을 때 바로 띄워서 확인할 수 있다.
+   ========================================================================= */
+(function(){
+  let srcFiles = {};   // { 보험사: {file_path, file_name, mime_type, uploaded_at} }
+  let pendingImportFile = null;   // 📥 불러오기로 고른 파일 (원본으로 같이 저장할 때 씀)
+
+  const $ = function(id){ return document.getElementById(id); };
+  function fmtWhen(iso){
+    if(!iso) return "";
+    const d = new Date(iso);
+    if(isNaN(d.getTime())) return String(iso).slice(0, 10);
+    const p = n => String(n).padStart(2, "0");
+    return d.getFullYear() + "-" + p(d.getMonth()+1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+  }
+  async function loadSrcFiles(){
+    if(typeof getLimitFiles !== "function") return;
+    const rows = await getLimitFiles();
+    srcFiles = {};
+    rows.forEach(function(r){ srcFiles[r.insurer] = r; });
+    renderSrcBar();
+  }
+  function renderSrcBar(){
+    const info = $("srcInfo"), view = $("srcViewBtn"), dl = $("srcDlBtn");
+    if(!info) return;
+    if(!selectedInsurer){
+      info.textContent = "보험사를 먼저 고르세요.";
+      view.style.display = dl.style.display = "none";
+      $("srcUpBtn").style.display = "none";
+      return;
+    }
+    $("srcUpBtn").style.display = "";
+    const f = srcFiles[selectedInsurer];
+    if(!f){
+      info.innerHTML = "아직 올린 원본이 없습니다. <b>" + selectedInsurer + "</b> 한도표 파일을 올려두세요.";
+      view.style.display = dl.style.display = "none";
+      return;
+    }
+    info.innerHTML = "<b>" + String(f.file_name || "").replace(/</g,"&lt;") + "</b> · 최신화 " + fmtWhen(f.uploaded_at);
+    view.style.display = dl.style.display = "";
+  }
+  async function doUpload(file){
+    if(!file || !selectedInsurer) return;
+    if(typeof uploadLimitFile !== "function"){ showMsg("원본 저장 기능을 불러올 수 없습니다.", "err"); return; }
+    showMsg("원본 파일 올리는 중…", "ok");
+    const r = await uploadLimitFile(selectedInsurer, file);
+    if(!r.ok){ showMsg("원본 파일 저장 실패: " + r.message + " (관리자 설정이 필요할 수 있습니다)", "err"); return; }
+    await loadSrcFiles();
+    showMsg("원본 파일을 저장했습니다. (" + selectedInsurer + ")", "ok");
+  }
+
+  $("srcUpBtn").addEventListener("click", function(){
+    if(!selectedInsurer){ alert("보험사를 먼저 고르거나 추가해주세요."); return; }
+    $("srcFile").click();
+  });
+  $("srcFile").addEventListener("change", async function(){
+    const f = $("srcFile").files && $("srcFile").files[0];
+    $("srcFile").value = "";
+    if(f) await doUpload(f);
+  });
+  $("srcViewBtn").addEventListener("click", function(){
+    const f = srcFiles[selectedInsurer];
+    if(f) window.open(getLimitFileUrl(f.file_path), "_blank", "noopener");
+  });
+  $("srcDlBtn").addEventListener("click", async function(){
+    const f = srcFiles[selectedInsurer];
+    if(!f) return;
+    try{
+      const res = await fetch(getLimitFileUrl(f.file_path));
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = f.file_name || "당타사한도";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+    }catch(e){ showMsg("다운로드 실패: " + e.message, "err"); }
+  });
+
+  // 📥 불러오기에서 고른 파일을 원본으로도 저장할 수 있게 넘겨받는다
+  window.__wpRememberImportFile = function(file){ pendingImportFile = file || null; };
+  window.__wpSaveImportedSource = async function(){
+    if(pendingImportFile && $("impKeepSrc") && $("impKeepSrc").checked){
+      const f = pendingImportFile;
+      pendingImportFile = null;
+      await doUpload(f);
+    }
+  };
+  window.__wpRefreshSrcBar = renderSrcBar;
+
+  loadSrcFiles();
+})();
+
 </script>
 </body>
 </html>

@@ -65,6 +65,27 @@ table.grid td.meta-cell{background:#fff;}
 table.preview td.meta-cell.kept-cell{background:#e8c547;}
 table.grid td.meta-cell.kept-cell{background:#e8c547;}
 table.grid td.limit-warn-cell{background:#fdecea;outline:2px solid #e74c3c;outline-offset:-2px;cursor:help;}
+/* 경고 칸에 마우스를 올렸을 때 뜨는 "보험사 원본 한도표" 창 */
+#limitSrcBox{position:fixed;z-index:300;display:none;width:min(680px,92vw);max-height:76vh;background:#fff;
+  border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 44px rgba(15,37,69,.28);overflow:hidden;}
+#limitSrcBox.on{display:flex;flex-direction:column;}
+#limitSrcBox .lsb-head{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:9px 12px;border-bottom:1px solid var(--line);background:#f6faff;font-size:12.5px;}
+#limitSrcBox .lsb-ins{font-size:13px;}
+#limitSrcBox .lsb-when{color:var(--ink-soft);}
+#limitSrcBox .lsb-btns{display:flex;gap:6px;flex:none;}
+#limitSrcBox .lsb-btns button{background:#fff;border:1px solid var(--line);border-radius:7px;padding:4px 10px;
+  font-size:12px;font-weight:600;color:var(--amber);cursor:pointer;}
+#limitSrcBox .lsb-btns button:hover{background:#eef3fa;}
+#limitSrcBox .lsb-body{overflow:auto;padding:10px;background:#fbfcfe;}
+#limitSrcBox .lsb-body img{width:100%;height:auto;display:block;border-radius:6px;}
+#limitSrcBox .lsb-body iframe{width:100%;height:58vh;border:0;background:#fff;border-radius:6px;}
+#limitSrcBox .lsb-msg{padding:22px 10px;text-align:center;color:var(--ink-soft);font-size:13px;line-height:1.7;}
+#limitSrcBox .lsb-hint{padding:6px 2px 0;text-align:center;color:var(--ink-soft);font-size:11.5px;}
+#limitSrcBox table.lsb-tbl{border-collapse:collapse;font-size:11.5px;white-space:nowrap;background:#fff;}
+#limitSrcBox table.lsb-tbl th,#limitSrcBox table.lsb-tbl td{border:1px solid #e8ecf2;padding:3px 6px;max-width:220px;overflow:hidden;text-overflow:ellipsis;}
+#limitSrcBox table.lsb-tbl th{background:#f3f6fa;font-weight:700;}
+@media (max-width:640px){ #limitSrcBox{display:none !important;} }
 button.keep-btn.active-keep{background:#1e9e5a;color:#fff;border-color:#17804a;font-weight:700;}
 table.grid{border-collapse:separate;border-spacing:0;width:auto;font-size:11.5px;margin-top:10px;table-layout:fixed;}
 table.grid th,table.grid td{border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:3px 4px;text-align:center;white-space:normal;word-break:break-word;overflow-wrap:break-word;vertical-align:middle;}
@@ -2859,6 +2880,8 @@ async function loadOtherCompanyLimits(){
       if(!map[r.insurer]) map[r.insurer] = {};
       map[r.insurer][r.coverage_row] = {
         max_total_limit: r.max_total_limit,
+        max_total_limit_silson: (r.max_total_limit_silson === undefined ? null : r.max_total_limit_silson),
+        note: r.note || "",
         count_limit_months: r.count_limit_months,
         count_limit_count: r.count_limit_count,
         amount_limit_months: r.amount_limit_months,
@@ -2901,9 +2924,19 @@ function monthsSinceDate(date){
 
 // (후) 표 전체를 대상으로, 담보(row)별로 위반 여부를 계산한다.
 // 반환값: { "열인덱스|행번호": ["사유 설명", ...] } (열인덱스는 항상 신규가입(manual) 열)
+// 고객이 실손의료비에 가입돼 있는지 (보장분석표(전)/(후) 어디든 실손 칸에 금액이 있으면 가입으로 본다).
+// 보험사 한도표가 "실손가입자" 기준을 따로 두는 경우, 그 값으로 판단하기 위함이다.
+function customerHasSilson(){
+  const hit = o => o && (numOrZero(o[9]) > 0 || numOrZero(o[10]) > 0);
+  if((afterColumns || []).some(c => hit(c && c.items))) return true;
+  if(lastResult && Array.isArray(lastResult.columns) && lastResult.columns.some(c => hit(c && c.amounts))) return true;
+  return false;
+}
+
 function computeLimitWarnings(){
   const warnings = {};
   if(!otherCompanyLimitsMap || !Object.keys(otherCompanyLimitsMap).length) return warnings;
+  const silson = customerHasSilson();
 
   const manualIdxs = [];
   afterColumns.forEach((c,i)=>{ if(c.source === "manual") manualIdxs.push(i); });
@@ -2939,8 +2972,11 @@ function computeLimitWarnings(){
 
       const reasons = [];
 
-      if(limit.max_total_limit != null && (existingTotal + newSumAll) > limit.max_total_limit){
-        reasons.push(`합산한도 초과 (기존 유지 ${existingTotal.toLocaleString()}만원 + 신규가입 전체 ${newSumAll.toLocaleString()}만원 = ${(existingTotal+newSumAll).toLocaleString()}만원 > 한도 ${Number(limit.max_total_limit).toLocaleString()}만원)`);
+      // 실손 가입자용 한도가 따로 있고 고객이 실손에 가입돼 있으면 그 값으로 본다
+      const useSilson = silson && limit.max_total_limit_silson != null;
+      const cap = useSilson ? limit.max_total_limit_silson : limit.max_total_limit;
+      if(cap != null && (existingTotal + newSumAll) > cap){
+        reasons.push(`합산한도 초과${useSilson ? " (실손가입자 기준)" : ""} (기존 유지 ${existingTotal.toLocaleString()}만원 + 신규가입 전체 ${newSumAll.toLocaleString()}만원 = ${(existingTotal+newSumAll).toLocaleString()}만원 > 한도 ${Number(cap).toLocaleString()}만원)`);
       }
 
       if(limit.count_limit_count != null){
@@ -2975,6 +3011,7 @@ function computeLimitWarnings(){
       }
 
       if(reasons.length){
+        if(limit.note) reasons.push("보험사 원문: " + limit.note);
         ownNewCols.forEach(i=>{ warnings[i+"|"+row] = reasons; });
       }
     });
@@ -2997,13 +3034,224 @@ function applyLimitWarningsToDom(){
     const reasons = warnings[key];
     if(reasons){
       td.classList.add("limit-warn-cell");
-      td.title = "⚠ 당타사한도 초과 가능 (참고용, 실제 인수 여부는 각사 심사 기준에 따름)\n" + reasons.join("\n");
+      const ins = (afterColumns[Number(inp.dataset.col)] || {}).insurer || "";
+      td.dataset.limitInsurer = String(ins).trim();
+      const srcFile = limitFilesMap[String(ins).trim()];
+      const srcTxt = srcFile
+        ? "\n\n(마우스를 잠깐 올려두면 " + String(ins).trim() + " 한도표 원본을 바로 볼 수 있습니다 · 최신화 " + limitFileWhen(srcFile.uploaded_at) + ")"
+        : "";
+      td.title = "⚠ 당타사한도 초과 가능 (참고용, 실제 인수 여부는 각사 심사 기준에 따름)\n" + reasons.join("\n") + srcTxt;
     } else {
       td.classList.remove("limit-warn-cell");
       td.removeAttribute("title");
+      delete td.dataset.limitInsurer;
     }
   });
 }
+
+
+/* =========================================================================
+   당타사한도 원본 미리보기
+   - 빨간 경고 칸에 마우스를 잠깐 올리면, 그 보험사의 한도표 원본(이미지·PDF·엑셀)을
+     화면에 바로 띄워 준다. 작아서 보기 힘들면 "크게 보기" 또는 "다운로드".
+   - 언제 올린 파일인지(최신화 날짜)도 같이 보여준다.
+   ========================================================================= */
+let limitFilesMap = {};   // { 보험사: {file_path, file_name, mime_type, uploaded_at} }
+
+async function loadLimitFiles(){
+  try{
+    if(typeof getLimitFiles !== "function") return;
+    const rows = await getLimitFiles();
+    const map = {};
+    (rows || []).forEach(function(r){ if(r && r.insurer) map[r.insurer] = r; });
+    limitFilesMap = map;
+  }catch(e){ console.error("당타사한도 원본 목록 실패", e); limitFilesMap = {}; }
+}
+function limitFileWhen(iso){
+  if(!iso) return "";
+  const d = new Date(iso);
+  if(isNaN(d.getTime())) return String(iso).slice(0, 10);
+  const p = n => String(n).padStart(2, "0");
+  return d.getFullYear() + "." + p(d.getMonth()+1) + "." + p(d.getDate());
+}
+
+(function limitPreviewUI(){
+  let box = null, hoverTimer = null, hideTimer = null, curInsurer = null;
+
+  function ensureBox(){
+    if(box) return box;
+    box = document.createElement("div");
+    box.id = "limitSrcBox";
+    box.innerHTML =
+      '<div class="lsb-head">'
+      + '<div><b class="lsb-ins"></b> <span class="lsb-when"></span></div>'
+      + '<div class="lsb-btns">'
+      +   '<button type="button" class="lsb-open">크게 보기</button>'
+      +   '<button type="button" class="lsb-dl">다운로드</button>'
+      +   '<button type="button" class="lsb-close">✕</button>'
+      + "</div></div>"
+      + '<div class="lsb-body"></div>';
+    document.body.appendChild(box);
+    box.addEventListener("mouseenter", function(){ clearTimeout(hideTimer); });
+    box.addEventListener("mouseleave", scheduleHide);
+    box.querySelector(".lsb-close").addEventListener("click", hideBox);
+    box.querySelector(".lsb-open").addEventListener("click", function(){
+      const f = limitFilesMap[curInsurer];
+      if(f) window.open(getLimitFileUrl(f.file_path), "_blank", "noopener");
+    });
+    box.querySelector(".lsb-dl").addEventListener("click", async function(){
+      const f = limitFilesMap[curInsurer];
+      if(!f) return;
+      try{
+        const res = await fetch(getLimitFileUrl(f.file_path));
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url; a.download = f.file_name || (curInsurer + " 당타사한도");
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+      }catch(e){ alert("다운로드하지 못했습니다: " + e.message); }
+    });
+    document.addEventListener("keydown", function(e){ if(e.key === "Escape") hideBox(); });
+    return box;
+  }
+  function hideBox(){
+    clearTimeout(hoverTimer); clearTimeout(hideTimer);
+    if(box) box.classList.remove("on");
+    curInsurer = null;
+  }
+  function scheduleHide(){
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(hideBox, 350);
+  }
+
+  function esc(v){ return String(v == null ? "" : v).replace(/</g, "&lt;"); }
+  function tableHtml(rows){
+    let html = '<table class="lsb-tbl">';
+    rows.slice(0, 120).forEach(function(r, i){
+      html += "<tr>" + r.slice(0, 20).map(function(c){
+        return (i === 0 ? "<th>" : "<td>") + esc(c).slice(0, 60) + (i === 0 ? "</th>" : "</td>");
+      }).join("") + "</tr>";
+    });
+    return html + "</table>";
+  }
+  async function renderFile(bodyEl, f){
+    const url = getLimitFileUrl(f.file_path);
+    const name = String(f.file_name || "").toLowerCase();
+    const mime = String(f.mime_type || "").toLowerCase();
+    if(mime.indexOf("image/") === 0 || /\.(png|jpe?g|gif|webp|bmp)$/.test(name)){
+      bodyEl.innerHTML = '<img src="' + url + '" alt="당타사한도 원본">';
+      return;
+    }
+    if(mime.indexOf("pdf") >= 0 || /\.pdf$/.test(name)){
+      bodyEl.innerHTML = '<iframe src="' + url + '#view=FitH" title="당타사한도 원본"></iframe>'
+        + "<div class='lsb-hint'>화면이 비어 있으면 위의 <b>크게 보기</b>를 눌러주세요.</div>";
+      return;
+    }
+    if(/\.(csv|txt)$/.test(name)){
+      bodyEl.innerHTML = "<div class='lsb-msg'>불러오는 중…</div>";
+      try{
+        const txt = await (await fetch(url)).text();
+        const lines = txt.replace(/\r/g, "").split("\n").filter(function(l){ return l.trim(); });
+        const sep = (lines[0] || "").indexOf("\t") >= 0 ? "\t" : ",";
+        bodyEl.innerHTML = tableHtml(lines.map(function(l){ return l.split(sep); }));
+      }catch(e){ bodyEl.innerHTML = "<div class='lsb-msg'>미리보기를 만들지 못했습니다. 다운로드해서 확인해주세요.</div>"; }
+      return;
+    }
+    if(/\.(xlsx|xlsm|xls)$/.test(name)){
+      bodyEl.innerHTML = "<div class='lsb-msg'>엑셀을 읽는 중…</div>";
+      try{
+        if(typeof ExcelJS === "undefined") throw new Error("no exceljs");
+        const buf = await (await fetch(url)).arrayBuffer();
+        const wb = new ExcelJS.Workbook();
+        await wb.xlsx.load(buf);
+        const ws = wb.worksheets[0];
+        const rows = [];
+        ws.eachRow({ includeEmpty:false }, function(r){
+          if(rows.length >= 120) return;
+          const cells = [];
+          for(let c = 1; c <= Math.min(ws.columnCount || 20, 20); c++){
+            const v = r.getCell(c).value;
+            let t = "";
+            if(v && typeof v === "object"){
+              if(Array.isArray(v.richText)) t = v.richText.map(function(x){ return x.text; }).join("");
+              else if(v.text != null) t = String(v.text);
+              else if(v.result != null) t = String(v.result);
+            } else if(v != null) t = String(v);
+            cells.push(t.trim());
+          }
+          if(cells.join("").trim()) rows.push(cells);
+        });
+        bodyEl.innerHTML = rows.length ? tableHtml(rows)
+          : "<div class='lsb-msg'>내용을 찾지 못했습니다. 다운로드해서 확인해주세요.</div>";
+      }catch(e){
+        bodyEl.innerHTML = "<div class='lsb-msg'>엑셀 미리보기를 만들지 못했습니다. 다운로드해서 확인해주세요.</div>";
+      }
+      return;
+    }
+    bodyEl.innerHTML = "<div class='lsb-msg'>화면에서 바로 볼 수 없는 형식입니다. 다운로드해서 확인해주세요.</div>";
+  }
+
+  async function showFor(td, insurer){
+    const f = limitFilesMap[insurer];
+    const el = ensureBox();
+    curInsurer = insurer;
+    el.querySelector(".lsb-ins").textContent = insurer + " 당타사한도 원본";
+    const whenEl = el.querySelector(".lsb-when");
+    const bodyEl = el.querySelector(".lsb-body");
+    const btns = el.querySelector(".lsb-btns");
+    if(!f){
+      whenEl.textContent = "";
+      btns.querySelector(".lsb-open").style.display = "none";
+      btns.querySelector(".lsb-dl").style.display = "none";
+      bodyEl.innerHTML = "<div class='lsb-msg'>아직 올려둔 원본 파일이 없습니다.<br>관리자 → 당타사한도 관리에서 원본을 올려두면 여기서 바로 볼 수 있습니다.</div>";
+    } else {
+      whenEl.textContent = "· 최신화 " + limitFileWhen(f.uploaded_at) + " · " + (f.file_name || "");
+      btns.querySelector(".lsb-open").style.display = "";
+      btns.querySelector(".lsb-dl").style.display = "";
+      bodyEl.innerHTML = "<div class='lsb-msg'>불러오는 중…</div>";
+      renderFile(bodyEl, f).then(function(){
+        place(td);
+        const img = bodyEl.querySelector("img");
+        if(img) img.addEventListener("load", function(){ place(td); });
+      });
+    }
+    el.classList.add("on");
+    place(td);
+    setTimeout(function(){ place(td); }, 300);
+  }
+  // 칸 옆에 띄우되 화면 밖으로 넘치지 않게 자리를 잡는다
+  function place(td){
+    if(!box || !box.classList.contains("on") || !td) return;
+    const r = td.getBoundingClientRect();
+    const w = box.offsetWidth, h = box.offsetHeight;
+    let left = r.right + 12;
+    if(left + w > window.innerWidth - 12) left = Math.max(12, r.left - w - 12);
+    if(left < 12) left = 12;
+    let top = r.top - 20;
+    if(top + h > window.innerHeight - 12) top = window.innerHeight - h - 12;
+    if(top < 12) top = 12;
+    box.style.left = Math.round(left) + "px";
+    box.style.top = Math.round(top) + "px";
+  }
+
+  document.addEventListener("mouseover", function(e){
+    const td = e.target && e.target.closest ? e.target.closest("td.limit-warn-cell") : null;
+    if(!td){ return; }
+    const insurer = td.dataset.limitInsurer || "";
+    if(!insurer) return;
+    clearTimeout(hideTimer);
+    if(curInsurer === insurer && box && box.classList.contains("on")) return;
+    clearTimeout(hoverTimer);
+    hoverTimer = setTimeout(function(){ showFor(td, insurer); }, 550);
+  });
+  document.addEventListener("mouseout", function(e){
+    const td = e.target && e.target.closest ? e.target.closest("td.limit-warn-cell") : null;
+    if(!td) return;
+    clearTimeout(hoverTimer);
+    scheduleHide();
+  });
+})();
 
 function blankAfterColumn(){
   return { source:"manual", sourceId:null, alias:"", lastMatchedPlanId:null,
@@ -3801,6 +4049,7 @@ document.querySelectorAll(".sheettab").forEach(btn=>{
   updateDlBtnLabel();
 
   await loadOtherCompanyLimits();
+  await loadLimitFiles();
   await refreshPlans();
 })();
 
