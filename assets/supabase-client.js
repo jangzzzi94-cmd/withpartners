@@ -231,6 +231,61 @@ async function fileToPngBlob(file, maxSize){
   });
 }
 
+/* ===== 당타사한도 원본 파일 (보험사에서 받은 이미지·엑셀·PDF) ===== */
+const LIMIT_FILE_BUCKET = "limit-files";
+
+// 한글 보험사명을 저장소 경로로 쓸 수 없으므로 짧은 영문 키로 바꾼다
+function limitFileKey(name){
+  let h = 0;
+  const s = String(name || "");
+  for(let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return "ins" + h.toString(36);
+}
+function getLimitFileUrl(path){
+  const { data } = supabaseClient.storage.from(LIMIT_FILE_BUCKET).getPublicUrl(path);
+  return data.publicUrl;
+}
+// [{insurer, file_path, file_name, mime_type, uploaded_at}, ...]
+async function getLimitFiles(){
+  const { data, error } = await supabaseClient
+    .from("other_company_limit_files")
+    .select("insurer, file_path, file_name, mime_type, uploaded_at");
+  if(error){ console.error("당타사한도 원본 파일 목록 실패", error); return []; }
+  return data || [];
+}
+async function uploadLimitFile(insurer, file){
+  const { data: { session } } = await supabaseClient.auth.getSession();
+  if(!session) return { ok:false, message:"로그인이 필요합니다." };
+  const name = String(file.name || "file");
+  const ext = (name.split(".").pop() || "dat").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8) || "dat";
+  const path = "limits/" + limitFileKey(insurer) + "-" + Date.now() + "." + ext;
+
+  let prevPath = null;
+  try{
+    const prev = await supabaseClient.from("other_company_limit_files")
+      .select("file_path").eq("insurer", insurer).maybeSingle();
+    prevPath = prev && prev.data ? prev.data.file_path : null;
+  }catch(e){}
+
+  const up = await supabaseClient.storage.from(LIMIT_FILE_BUCKET)
+    .upload(path, file, { upsert:true, contentType: file.type || "application/octet-stream" });
+  if(up.error) return { ok:false, message: up.error.message };
+
+  const row = {
+    insurer: insurer, file_path: path, file_name: name,
+    mime_type: file.type || "", uploaded_at: new Date().toISOString(),
+    uploaded_by: session.user.id
+  };
+  const { error } = await supabaseClient.from("other_company_limit_files")
+    .upsert(row, { onConflict: "insurer" });
+  if(error) return { ok:false, message: error.message };
+
+  if(prevPath && prevPath !== path){
+    try{ await supabaseClient.storage.from(LIMIT_FILE_BUCKET).remove([prevPath]); }catch(e){}
+  }
+  return { ok:true, path: path };
+}
+
 function getCoverImageUrl(path){
   const { data } = supabaseClient.storage.from('cover-images').getPublicUrl(path);
   return data.publicUrl + '?v=' + Math.floor(Date.now() / 1000);
