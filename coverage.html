@@ -164,8 +164,8 @@ table.summary-table thead td{font-weight:700;background:#f2f4f8;color:var(--ink-
 .upload-actions button{white-space:nowrap;}
 @media (max-width:640px){
   .upload-row{flex-direction:column;}
-  .upload-actions{flex-direction:row;}
-  .upload-actions button{flex:1;}
+  .upload-actions{flex-direction:row;flex-wrap:wrap;}
+  .upload-actions button{flex:1 1 46%;min-width:0;white-space:normal;}
 }
 </style>
 </head>
@@ -250,6 +250,7 @@ table.summary-table thead td{font-weight:700;background:#f2f4f8;color:var(--ink-
       <div class="upload-actions">
         <button id="dlBtn" class="secondary" disabled>보장분석표 다운로드</button>
         <button type="button" id="imgAllBtn" class="secondary">🖼 이미지 전체 저장</button>
+        <button type="button" id="newWorkBtn" class="secondary">🆕 새 작업 열기</button>
       </div>
     </div>
     <div class="status" id="resumeStatus" style="margin-top:8px;"></div>
@@ -1867,6 +1868,7 @@ function renderPreview(result){
   applyStickyMeta(table);
   if(typeof renderSwitchSheet === "function") renderSwitchSheet();
   if(typeof renderCancelSheet === "function") renderCancelSheet();
+  if(typeof wpScheduleDraftSave === "function") wpScheduleDraftSave();
 }
 
 // 보험료 문자열("50,000원", "50000" 등)을 원본 서식이 기대하는 순수 숫자로 변환.
@@ -4991,6 +4993,173 @@ button.mdanger:disabled{ opacity:.5; cursor:default; }
     });
   }
   window.__wpXlsxRender = { renderSheet: renderSheet, afterAttach: afterAttach2, evalCell: evalCell };
+})();
+</script>
+<script>
+/* =========================================================================
+   하던 작업 자동 저장 / 되살리기
+   - 표에 뭔가 적는 순간부터 이 브라우저에 계속 저장해 둔다.
+   - 실수로 새로고침하거나 화면이 꺼져도, 다시 로그인하면 그대로 이어서 할 수 있다.
+   - 새 파일(PDF·엑셀)을 올리면 그 내용이 새 작업이 되어 저장 내용도 교체된다.
+   - "새 작업 열기"를 누르면 저장해 둔 내용을 지우고 처음 화면으로 돌아간다.
+   ========================================================================= */
+const WP_DRAFT_PREFIX = "wpCoverageDraft:v1:";
+let wpDraftTimer = null;
+let wpDraftPaused = false;   // 되살리는 중/초기화 중에는 저장하지 않는다
+
+function wpDraftKey(){
+  return WP_DRAFT_PREFIX + ((typeof currentUserId !== "undefined" && currentUserId) ? currentUserId : "guest");
+}
+function wpTxt(v){ return String(v == null ? "" : v).trim(); }
+// 아직 아무것도 안 적은 빈 화면은 저장하지 않는다
+function wpDraftHasWork(){
+  if(typeof lastResult === "undefined" || !lastResult || !Array.isArray(lastResult.columns)) return false;
+  if(wpTxt(lastResult.customerName)) return true;
+  const META = ["insurer","productName","duration","term","premium","holder"];
+  const beforeFilled = lastResult.columns.some(c=>{
+    if(!c) return false;
+    const h = c.header || {};
+    if(META.some(k=>wpTxt(h[k]))) return true;
+    if(c.amounts && Object.keys(c.amounts).some(r=>wpTxt(c.amounts[r]))) return true;
+    if(Array.isArray(c.textTags) && c.textTags.length) return true;
+    return !!c.kept;
+  });
+  if(beforeFilled) return true;
+  return (afterColumns || []).some(c=>{
+    if(!c) return false;
+    if(META.concat(["alias"]).some(k=>wpTxt(c[k]))) return true;
+    return c.items && Object.keys(c.items).some(r=>wpTxt(c.items[r]));
+  });
+}
+function wpSaveDraftNow(){
+  if(wpDraftPaused) return;
+  try{
+    if(!wpDraftHasWork()) return;
+    const val = id => { const el = document.getElementById(id); return el ? el.value : ""; };
+    const draft = {
+      v: 1,
+      savedAt: Date.now(),
+      customerName: lastResult.customerName || "",
+      baseName: lastResult.baseName || "",
+      currentJobId: (typeof currentJobId !== "undefined" ? currentJobId : null) || null,
+      nextBeforeColId: (typeof nextBeforeColId !== "undefined" ? nextBeforeColId : 1),
+      columns: lastResult.columns,
+      afterColumns: afterColumns,
+      switchText: val("switchText"),
+      switchLastGenerated: (typeof switchLastGenerated !== "undefined" ? switchLastGenerated : ""),
+      cancelText: val("cancelText"),
+      cancelLastGenerated: (typeof cancelLastGenerated !== "undefined" ? cancelLastGenerated : "")
+    };
+    localStorage.setItem(wpDraftKey(), JSON.stringify(draft));
+  }catch(e){ /* 저장 공간이 가득 찼거나 시크릿 모드 -- 조용히 넘어간다 */ }
+}
+function wpScheduleDraftSave(){
+  if(wpDraftPaused) return;
+  clearTimeout(wpDraftTimer);
+  wpDraftTimer = setTimeout(wpSaveDraftNow, 700);
+}
+function wpClearDraft(){
+  try{ localStorage.removeItem(wpDraftKey()); }catch(e){}
+}
+function wpWhen(ts){
+  try{
+    const d = new Date(ts);
+    const p = n => String(n).padStart(2, "0");
+    return (d.getMonth()+1) + "월 " + d.getDate() + "일 " + p(d.getHours()) + ":" + p(d.getMinutes());
+  }catch(e){ return ""; }
+}
+function wpRestoreDraft(){
+  let raw = null;
+  try{ raw = localStorage.getItem(wpDraftKey()); }catch(e){ return; }
+  if(!raw) return;
+  let d = null;
+  try{ d = JSON.parse(raw); }catch(e){ wpClearDraft(); return; }
+  if(!d || !Array.isArray(d.columns) || !d.columns.length) return;
+
+  wpDraftPaused = true;
+  try{
+    lastResult = { columns: d.columns, customerName: d.customerName || "", baseName: d.baseName || "" };
+    afterColumns = (Array.isArray(d.afterColumns) && d.afterColumns.length) ? d.afterColumns : defaultAfterColumns();
+    currentJobId = d.currentJobId || null;
+    nextBeforeColId = Number(d.nextBeforeColId) || (d.columns.length + 1);
+    deleteHistory = [];
+
+    const nameInput = document.getElementById("customerNameInput");
+    if(nameInput) nameInput.value = lastResult.customerName;
+
+    padBeforeColumns();
+    padAfterColumns();
+    renderPreview(lastResult);
+    syncAfterCarryoverFromBefore();
+    updateUndoButtons();
+    updateDlBtnLabel();
+    const dl = document.getElementById("dlBtn");
+    if(dl) dl.disabled = false;
+
+    switchLastGenerated = d.switchLastGenerated || "";
+    cancelLastGenerated = d.cancelLastGenerated || "";
+    if(typeof renderSwitchSheet === "function") renderSwitchSheet();
+    if(typeof renderCancelSheet === "function") renderCancelSheet();
+    const st = document.getElementById("switchText");
+    if(st && typeof d.switchText === "string" && d.switchText.trim()) st.value = d.switchText;
+    const ct = document.getElementById("cancelText");
+    if(ct && typeof d.cancelText === "string" && d.cancelText.trim()) ct.value = d.cancelText;
+
+    const bar = document.getElementById("resumeStatus");
+    if(bar){
+      bar.className = "status ok";
+      const META2 = ["insurer","productName","duration","term","premium","holder"];
+      const filledCount = lastResult.columns.filter(function(c){
+        const h = (c && c.header) || {};
+        if(META2.some(function(k){ return wpTxt(h[k]); })) return true;
+        return !!(c && c.amounts && Object.keys(c.amounts).some(function(r){ return wpTxt(c.amounts[r]); }));
+      }).length;
+      bar.textContent = "이전에 하던 작업을 그대로 불러왔습니다 (" + wpWhen(d.savedAt) + " 저장 · 상품 " +
+                        filledCount + "건). 새 파일을 올리거나 “새 작업 열기”를 누르면 새로 시작됩니다.";
+    }
+  }catch(e){
+    console.error("하던 작업 되살리기 실패:", e);
+  }finally{
+    wpDraftPaused = false;
+  }
+}
+
+// 표에 뭔가 적거나 버튼을 누를 때마다 (0.7초 뒤) 저장 + 10초마다 한 번 더 확인 저장
+document.addEventListener("input", wpScheduleDraftSave, true);
+document.addEventListener("change", wpScheduleDraftSave, true);
+document.addEventListener("click", wpScheduleDraftSave, true);
+document.addEventListener("drop", wpScheduleDraftSave, true);
+setInterval(wpSaveDraftNow, 10000);
+window.addEventListener("beforeunload", wpSaveDraftNow);
+window.addEventListener("pagehide", wpSaveDraftNow);
+document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState === "hidden") wpSaveDraftNow(); });
+
+// 로그인 정보가 준비되는 대로, 중단됐던 작업이 있으면 그대로 되살린다
+(function wpBootRestore(){
+  let done = false, tries = 0;
+  const iv = setInterval(function(){
+    if(done) { clearInterval(iv); return; }
+    if(++tries > 150){ clearInterval(iv); return; }   // 15초까지만 기다린다
+    if(typeof currentUserId === "undefined" || !currentUserId) return;
+    done = true;
+    clearInterval(iv);
+    if(wpDraftHasWork()) return;   // 이미 뭔가 적어 둔 상태라면 덮어쓰지 않는다
+    wpRestoreDraft();
+  }, 60);
+})();
+
+// 새 작업 열기 -- 저장해 둔 내용을 지우고 처음 화면으로 되돌린다
+(function wireNewWork(){
+  const btn = document.getElementById("newWorkBtn");
+  if(!btn) return;
+  btn.addEventListener("click", ()=>{
+    const ok = confirm("새 작업을 시작할까요?\n\n지금 화면에 있는 내용은 모두 지워지고 처음 상태로 돌아갑니다.\n(먼저 “보장분석표 다운로드”로 저장해 두시면 나중에 그 파일로 이어서 하실 수 있습니다.)");
+    if(!ok) return;
+    wpDraftPaused = true;
+    clearTimeout(wpDraftTimer);
+    wpClearDraft();
+    location.reload();
+  });
 })();
 </script>
 <script>
