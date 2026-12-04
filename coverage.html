@@ -1343,9 +1343,7 @@ runBtn.addEventListener("click", async ()=>{
       });
     } else {
       log("엑셀(Table N 시트) 읽는 중 (ExcelJS)...");
-      const buf = await file.arrayBuffer();
-      const wb = new ExcelJS.Workbook();
-      await wb.xlsx.load(buf);
+      const wb = await loadWorkbookSafe(file);
       tables = await readTableSheetsFromWorkbook(wb);
       tables.forEach((t,i)=> log(`  - Table ${i+1} -> ${t.header.insurer} / ${t.header.productName} (${t.dataLines.length}개 담보 라인)`));
     }
@@ -1450,9 +1448,7 @@ async function loadResumeFile(file){
   resumeStatus.className = "status";
   resumeStatus.textContent = "불러오는 중...";
   try{
-    const buf = await file.arrayBuffer();
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(buf);
+    const wb = await loadWorkbookSafe(file);
     const wsBefore = wb.getWorksheet("보장분석표(전)");
     const wsAfter = wb.getWorksheet("보장분석표(후)");
     if(!wsBefore || !wsAfter) throw new Error("보장분석표(전)/(후) 시트를 찾을 수 없습니다. With Partners에서 내려받은 파일인지 확인해주세요.");
@@ -1590,10 +1586,41 @@ function runImportNow(file){
   runBtn.disabled = false;
   runBtn.click();
 }
-async function isWithPartnersWorkbook(file){
+/* 엑셀 파일 안전하게 열기
+   한셀(한컴) 2024 등 엑셀이 아닌 프로그램으로 저장한 .xlsx 는 파일 안의
+   문서정보(docProps/app.xml) 모양이 엑셀과 달라서, 읽기 라이브러리가
+   "Cannot read properties of undefined (reading 'company')" 오류를 내며 멈춘다.
+   표 내용과는 상관없는 부분이므로, 그런 경우에만 그 조각을 떼어내고 다시 읽는다. */
+async function loadWorkbookSafe(source){
+  const buf = (source instanceof ArrayBuffer) ? source
+            : (source && source.buffer && !(source instanceof Blob)) ? source.buffer
+            : await source.arrayBuffer();
   try{
     const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(await file.arrayBuffer());
+    await wb.xlsx.load(buf);
+    return wb;
+  }catch(err){
+    if(typeof JSZip === "undefined") throw err;
+    let cleaned = null;
+    try{
+      const zip = await JSZip.loadAsync(buf);
+      let touched = false;
+      ["docProps/app.xml", "docProps/custom.xml"].forEach(function(name){
+        if(zip.file(name)){ zip.remove(name); touched = true; }
+      });
+      if(!touched) throw err;
+      cleaned = await zip.generateAsync({ type: "arraybuffer" });
+    }catch(zipErr){ throw err; }
+    const wb2 = new ExcelJS.Workbook();
+    await wb2.xlsx.load(cleaned);
+    console.warn("다른 프로그램에서 저장한 엑셀이라 문서정보를 떼어내고 다시 읽었습니다.");
+    return wb2;
+  }
+}
+
+async function isWithPartnersWorkbook(file){
+  try{
+    const wb = await loadWorkbookSafe(file);
     return !!(wb.getWorksheet("_wp_job") || wb.getWorksheet("_wp_kept") ||
               wb.getWorksheet("보장분석표(전)") || wb.getWorksheet("보장분석표(후)"));
   }catch(e){ return false; }
@@ -2288,7 +2315,11 @@ dlBtn.addEventListener("click", async ()=>{
   const dlName = String(lastResult.customerName || lastResult.baseName || "").trim();
   const dlFileName = (dlName ? dlName + " " : "") + "보장분석표.xlsx";
   let saveHandle = null;
-  if(typeof window.showSaveFilePicker === "function"){
+  // 휴대폰·태블릿에서는 "저장 위치 고르기"가 열려도 실제 쓰기가 막혀 있는 경우가 많아
+  // (createWritable 오류) 처음부터 일반 다운로드로 내려받는다.
+  const isMobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "")
+    || (navigator.maxTouchPoints > 1 && !/Windows/i.test(navigator.userAgent || ""));
+  if(!isMobileDevice && typeof window.showSaveFilePicker === "function"){
     try{
       saveHandle = await window.showSaveFilePicker({
         suggestedName: dlFileName,
@@ -2418,10 +2449,17 @@ dlBtn.addEventListener("click", async ()=>{
     const buf2 = await wb.xlsx.writeBuffer();
     if(saveHandle){
       // 사용자가 직접 고른 위치에 바로 써준다 (여기까지 와야 실제로 파일이 생긴다)
-      const writable = await saveHandle.createWritable();
-      await writable.write(buf2);
-      await writable.close();
-    } else {
+      try{
+        const writable = await saveHandle.createWritable();
+        await writable.write(buf2);
+        await writable.close();
+      }catch(writeErr){
+        // 기기·브라우저가 그 자리에 바로 쓰는 것을 막는 경우 -> 일반 다운로드로 내려준다
+        console.warn("고른 위치에 바로 저장하지 못해 일반 다운로드로 내려받습니다:", writeErr);
+        saveHandle = null;
+      }
+    }
+    if(!saveHandle){
       // 저장창을 지원하지 않는 브라우저(사파리/파이어폭스/모바일 등)는 예전 방식 그대로
       const blob = new Blob([buf2], {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
       const url = URL.createObjectURL(blob);
@@ -3182,8 +3220,7 @@ function limitFileWhen(iso){
       try{
         if(typeof ExcelJS === "undefined") throw new Error("no exceljs");
         const buf = await (await fetch(url)).arrayBuffer();
-        const wb = new ExcelJS.Workbook();
-        await wb.xlsx.load(buf);
+        const wb = await loadWorkbookSafe(buf);
         const ws = wb.worksheets[0];
         const rows = [];
         ws.eachRow({ includeEmpty:false }, function(r){
