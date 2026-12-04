@@ -887,9 +887,61 @@ document.getElementById("logoutLink").addEventListener("click", async (e)=>{
     }
     return String(v);
   }
-  // 한셀 등 다른 프로그램에서 저장한 엑셀은 문서정보(docProps/app.xml) 모양이 달라
-  // 읽기 라이브러리가 멈추는 경우가 있다. 그럴 때만 그 조각을 떼고 다시 읽는다.
-  async function loadWorkbookSafe(buf){
+  /* 엑셀 파일 안전하게 열기
+     한셀(한컴 Cell) 등 엑셀이 아닌 프로그램으로 저장한 .xlsx 는 속 모양이 달라서
+     읽기 라이브러리(ExcelJS)가 그대로는 읽지 못한다. 두 가지가 원인이다.
+       1) 문서정보(docProps/app.xml)를 <ep:Properties> 처럼 앞에 꼬리표를 붙여 적는다
+          -> "Cannot read properties of undefined (reading 'company')" 로 멈춘다
+       2) 시트 내용까지 <x:workbook>, <x:sheet>, <x:row> 처럼 전부 꼬리표를 붙여 적는다
+          -> 시트를 하나도 못 찾는다
+     내용 자체는 멀쩡하므로, 읽기에 실패했을 때만 이 꼬리표를 떼어내고 그림·사진처럼
+     읽는 데 필요 없는 부분을 걷어낸 뒤 다시 읽는다. (정상 파일은 그대로 한 번에 읽는다) */
+  const WB_FIX_NS = [
+    "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
+    "http://schemas.openxmlformats.org/officeDocument/2006/extended-properties",
+    "http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing",
+    "http://schemas.openxmlformats.org/package/2006/relationships",
+    "http://schemas.openxmlformats.org/package/2006/content-types"
+  ];
+  function wbFixEsc(s){ return String(s).replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&"); }
+  // <x:sheet> 처럼 앞에 붙은 꼬리표를 떼어 <sheet> 로 되돌린다
+  function wbStripXmlPrefix(text){
+    let out = text, changed = false;
+    const re = /xmlns:([A-Za-z0-9_.-]+)\s*=\s*"([^"]+)"/g;
+    const found = [];
+    let m;
+    while((m = re.exec(text)) !== null){ if(WB_FIX_NS.indexOf(m[2]) >= 0) found.push([m[1], m[2]]); }
+    found.forEach(function(pair){
+      const p = wbFixEsc(pair[0]);
+      out = out.replace(new RegExp("<" + p + ":", "g"), "<")
+               .replace(new RegExp("</" + p + ":", "g"), "</")
+               .replace(new RegExp('xmlns:' + p + '="' + wbFixEsc(pair[1]) + '"', "g"), 'xmlns="' + pair[1] + '"');
+      changed = true;
+    });
+    return changed ? out : null;
+  }
+  async function wbSanitizeZip(buf){
+    const zip = await JSZip.loadAsync(buf);
+    const names = Object.keys(zip.files);
+    for(const name of names){
+      // 그림·사진과 문서정보는 표를 읽는 데 필요 없고, 모양이 달라 오히려 걸림돌이 된다
+      if(/^xl\/(drawings|media)\//i.test(name) || /^docProps\/(app|custom)\.xml$/i.test(name)){ zip.remove(name); continue; }
+      if(!/\.(xml|rels)$/i.test(name)) continue;
+      let t = await zip.file(name).async("string");
+      const u = wbStripXmlPrefix(t);
+      if(u) t = u;
+      if(/^xl\/worksheets\/sheet\d+\.xml$/i.test(name)){
+        t = t.replace(/<drawing[^>]*\/>/g, "").replace(/<legacyDrawing[^>]*\/>/g, "");
+      }
+      if(/\.rels$/i.test(name)) t = t.replace(/<Relationship\b[^>]*(?:drawing|image)[^>]*\/>/gi, "");
+      zip.file(name, t);
+    }
+    return zip.generateAsync({ type: "arraybuffer" });
+  }
+  async function loadWorkbookSafe(source){
+    const buf = (source instanceof ArrayBuffer) ? source
+              : (source && source.buffer && !(source instanceof Blob)) ? source.buffer
+              : await source.arrayBuffer();
     try{
       const wb = new ExcelJS.Workbook();
       await wb.xlsx.load(buf);
@@ -897,18 +949,15 @@ document.getElementById("logoutLink").addEventListener("click", async (e)=>{
     }catch(err){
       if(typeof JSZip === "undefined") throw err;
       let cleaned = null;
-      try{
-        const zip = await JSZip.loadAsync(buf);
-        let touched = false;
-        ["docProps/app.xml","docProps/custom.xml"].forEach(function(n){ if(zip.file(n)){ zip.remove(n); touched = true; } });
-        if(!touched) throw err;
-        cleaned = await zip.generateAsync({ type:"arraybuffer" });
-      }catch(zipErr){ throw err; }
+      try{ cleaned = await wbSanitizeZip(buf); }
+      catch(zipErr){ throw err; }
       const wb2 = new ExcelJS.Workbook();
       await wb2.xlsx.load(cleaned);
+      console.warn("다른 프로그램(한셀 등)에서 저장한 엑셀이라 속 모양을 맞춰서 다시 읽었습니다.");
       return wb2;
     }
   }
+
   async function gridFromXlsx(buf){
     const wb = await loadWorkbookSafe(buf);
     const sheets = [];
