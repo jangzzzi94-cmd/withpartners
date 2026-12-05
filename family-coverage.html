@@ -8,6 +8,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/supabase-client.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
   @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css');
   @import url('https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;500;600;700&display=swap');
@@ -535,12 +536,89 @@ function fmt(n){
   return Math.round(n).toLocaleString('ko-KR');
 }
 
+/* 엑셀 파일 안전하게 열기
+   한셀(한컴 Cell) 등 엑셀이 아닌 프로그램으로 저장한 .xlsx 는 속 모양이 달라서
+   읽기 라이브러리(ExcelJS)가 그대로는 읽지 못한다. 두 가지가 원인이다.
+     1) 문서정보(docProps/app.xml)를 <ep:Properties> 처럼 앞에 꼬리표를 붙여 적는다
+        -> "Cannot read properties of undefined (reading 'company')" 로 멈춘다
+     2) 시트 내용까지 <x:workbook>, <x:sheet>, <x:row> 처럼 전부 꼬리표를 붙여 적는다
+        -> 시트를 하나도 못 찾는다
+   내용 자체는 멀쩡하므로, 읽기에 실패했을 때만 이 꼬리표를 떼어내고 그림·사진처럼
+   읽는 데 필요 없는 부분을 걷어낸 뒤 다시 읽는다. (정상 파일은 그대로 한 번에 읽는다) */
+const WB_FIX_NS = [
+  "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
+  "http://schemas.openxmlformats.org/officeDocument/2006/extended-properties",
+  "http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing",
+  "http://schemas.openxmlformats.org/package/2006/relationships",
+  "http://schemas.openxmlformats.org/package/2006/content-types"
+];
+function wbFixEsc(s){ return String(s).replace(/[.*+?^${}()|[\]\\\/]/g, "\\$&"); }
+// <x:sheet> 처럼 앞에 붙은 꼬리표를 떼어 <sheet> 로 되돌린다
+function wbStripXmlPrefix(text){
+  let out = text, changed = false;
+  const re = /xmlns:([A-Za-z0-9_.-]+)\s*=\s*"([^"]+)"/g;
+  const found = [];
+  let m;
+  while((m = re.exec(text)) !== null){ if(WB_FIX_NS.indexOf(m[2]) >= 0) found.push([m[1], m[2]]); }
+  found.forEach(function(pair){
+    const p = wbFixEsc(pair[0]);
+    out = out.replace(new RegExp("<" + p + ":", "g"), "<")
+             .replace(new RegExp("</" + p + ":", "g"), "</")
+             .replace(new RegExp('xmlns:' + p + '="' + wbFixEsc(pair[1]) + '"', "g"), 'xmlns="' + pair[1] + '"');
+    changed = true;
+  });
+  return changed ? out : null;
+}
+async function wbSanitizeZip(buf){
+  const zip = await JSZip.loadAsync(buf);
+  const names = Object.keys(zip.files);
+  for(const name of names){
+    // 그림·사진과 문서정보는 표를 읽는 데 필요 없고, 모양이 달라 오히려 걸림돌이 된다
+    if(/^xl\/(drawings|media)\//i.test(name) || /^docProps\/(app|custom)\.xml$/i.test(name)){ zip.remove(name); continue; }
+    if(!/\.(xml|rels)$/i.test(name)) continue;
+    let t = await zip.file(name).async("string");
+    const u = wbStripXmlPrefix(t);
+    if(u) t = u;
+    if(/^xl\/worksheets\/sheet\d+\.xml$/i.test(name)){
+      t = t.replace(/<drawing[^>]*\/>/g, "").replace(/<legacyDrawing[^>]*\/>/g, "");
+    }
+    if(/\.rels$/i.test(name)) t = t.replace(/<Relationship\b[^>]*(?:drawing|image)[^>]*\/>/gi, "");
+    // 아직 남아 있는 그 프로그램 전용 태그(<hs:size> 등)는 읽기 도구가 모르는 것이라 통째로 걷어낸다
+    t = t.replace(/<([A-Za-z0-9_.-]+):([A-Za-z0-9_.-]+)\b[^>]*\/>/g, "")
+         .replace(/<([A-Za-z0-9_.-]+):([A-Za-z0-9_.-]+)\b[^>]*>[\s\S]*?<\/\1:\2>/g, "");
+    zip.file(name, t);
+  }
+  return zip.generateAsync({ type: "arraybuffer" });
+}
+
+// 파일을 읽어서 "3-1. 보장차이" 시트까지 제대로 잡히는지 확인하고,
+// 안 되면 위 방법으로 속 모양을 맞춘 뒤 한 번 더 읽는다.
+async function readWorkbookSafe(file){
+  const buf = await file.arrayBuffer();
+  let wb = null;
+  try{
+    wb = XLSX.read(buf, { type:"array" });
+    const sn = wb.SheetNames.find(function(n){ return n.includes(SHEET_KEYWORD); });
+    if(sn && wb.Sheets[sn]) return wb;
+  }catch(e){ /* 아래에서 다시 시도 */ }
+  if(typeof JSZip === "undefined") return wb;
+  try{
+    const cleaned = await wbSanitizeZip(buf);
+    const wb2 = XLSX.read(cleaned, { type:"array" });
+    console.warn("다른 프로그램(한셀 등)에서 저장한 엑셀이라 속 모양을 맞춰서 다시 읽었습니다.");
+    return wb2;
+  }catch(e){ return wb; }
+}
+
 function parseWorkbookForPerson(workbook, fileName){
   const sheetName = workbook.SheetNames.find(n => n.includes(SHEET_KEYWORD));
   if(!sheetName){
     return { fileName, name: fileName, error: `"3-1. 보장차이" 시트를 찾을 수 없습니다.` };
   }
   const ws = workbook.Sheets[sheetName];
+  if(!ws){
+    return { fileName, name: fileName, error: '"3-1. 보장차이" 시트를 읽지 못했습니다. 엑셀(또는 한셀)에서 한 번 저장한 뒤 다시 올려주세요.' };
+  }
 
   const name = cellText(ws,'D3') || fileName.replace(/\.xlsx$/i,'');
   const beforeRaw = cellVal(ws,'E7');
@@ -582,8 +660,8 @@ async function handleFiles(fileList){
   for(const file of fileList){
     if(!file.name.match(/\.xlsx$/i)) continue;
     try{
-      const buf = await file.arrayBuffer();
-      const wb = XLSX.read(buf, { type:'array' });
+      const wb = await readWorkbookSafe(file);
+      if(!wb) throw new Error("엑셀을 읽지 못했습니다.");
       const person = parseWorkbookForPerson(wb, file.name);
       people.push(person);
       if(!itemTemplate && !person.error) itemTemplate = person.sections;

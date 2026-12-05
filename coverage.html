@@ -1633,6 +1633,9 @@ async function wbSanitizeZip(buf){
       t = t.replace(/<drawing[^>]*\/>/g, "").replace(/<legacyDrawing[^>]*\/>/g, "");
     }
     if(/\.rels$/i.test(name)) t = t.replace(/<Relationship\b[^>]*(?:drawing|image)[^>]*\/>/gi, "");
+    // 아직 남아 있는 그 프로그램 전용 태그(<hs:size> 등)는 읽기 도구가 모르는 것이라 통째로 걷어낸다
+    t = t.replace(/<([A-Za-z0-9_.-]+):([A-Za-z0-9_.-]+)\b[^>]*\/>/g, "")
+         .replace(/<([A-Za-z0-9_.-]+):([A-Za-z0-9_.-]+)\b[^>]*>[\s\S]*?<\/\1:\2>/g, "");
     zip.file(name, t);
   }
   return zip.generateAsync({ type: "arraybuffer" });
