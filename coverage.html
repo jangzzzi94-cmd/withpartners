@@ -1720,6 +1720,35 @@ function premiumNumber(raw){
   return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : null;
 }
 
+// 보험료 입력칸 보기용 서식: 숫자만 넣어도 화면에는 1,000,000원 꼴로 보이게 한다.
+// (합계와 엑셀 저장은 premiumNumber 가 쉼표와 "원"을 떼고 숫자만 쓰므로 영향이 없다.)
+function formatPremiumDisplay(raw){
+  var s = String(raw == null ? "" : raw);
+  var t = s.replace(/,/g, "").replace(/원/g, "").trim();
+  if(!t) return s.trim() === "" ? "" : s;
+  if(!/^-?\d+$/.test(t)) return s;
+  return Number(t).toLocaleString() + "원";
+}
+function reformatPremiumInput(inp){
+  if(!inp) return;
+  var before = inp.value;
+  var after = formatPremiumDisplay(before);
+  if(after === before) return;
+  var selEnd = (inp.selectionStart == null) ? before.length : inp.selectionStart;
+  var atEnd = selEnd >= before.replace(/원\s*$/, "").length;
+  var digitsBefore = before.slice(0, selEnd).replace(/[^0-9]/g, "").length;
+  inp.value = after;
+  var pos = after.replace(/원$/, "").length;
+  if(!atEnd){
+    var seen = 0;
+    for(var k = 0; k < after.length; k++){
+      if(/[0-9]/.test(after[k])) seen++;
+      if(seen >= digitsBefore){ pos = k + 1; break; }
+    }
+  }
+  try{ inp.setSelectionRange(pos, pos); }catch(e){}
+}
+
 function sumPremiums(columns){
   let sum = 0;
   columns.forEach(c=>{
@@ -1876,7 +1905,7 @@ function renderPreview(result){
     const totalText = isPremiumRow ? (()=>{ const t = sumPremiums(result.columns); return t ? t.toLocaleString()+"원" : ""; })() : "";
     html += `<tr><td class="grouplabel stick-l0" colspan="2">${label}</td><td class="label stick-l210"${totalCellAttr}>${totalText}</td>`;
     result.columns.forEach((c,i)=>{
-      const val = String(c.header[field]||"");
+      const val = field === "premium" ? formatPremiumDisplay(c.header[field]) : String(c.header[field]||"");
       const inputHtml = field === "productName"
         ? `<textarea rows="3" class="pv-meta-input" data-col="${i}" data-field="${field}" data-gridrow="${mi}" data-gridcol="${i}">${val.replace(/</g,"&lt;")}</textarea>`
         : `<input type="text" class="pv-meta-input" data-col="${i}" data-field="${field}" data-gridrow="${mi}" data-gridcol="${i}" value="${val.replace(/"/g,"&quot;")}">`;
@@ -1920,6 +1949,7 @@ function renderPreview(result){
       const i = Number(inp.dataset.col);
       const c = lastResult && lastResult.columns[i];
       if(!c) return;
+      if(inp.dataset.field === "premium") reformatPremiumInput(inp);
       c.header[inp.dataset.field] = inp.value;
       if(inp.dataset.field === "premium"){
         const totalEl = document.getElementById("premiumTotalCell");
@@ -3425,7 +3455,7 @@ function buildAfterSheetSkeleton(){
     const totalText = isPremiumRow ? (()=>{ const t = sumAfterPremiums(afterColumns); return t ? t.toLocaleString()+"원" : ""; })() : "";
     html += `<tr><td class="grouplabel stick-l0" colspan="2">${label}</td><td class="label stick-l210"${totalCellAttr}>${totalText}</td>`;
     afterColumns.forEach((c,i)=>{
-      const val = String(c[field]||"");
+      const val = field === "premium" ? formatPremiumDisplay(c[field]) : String(c[field]||"");
       const metaCellClass = `meta-cell${c.source==='carryover'?' kept-cell':''}`;
       if(field === "productName"){
         html += `<td class="${metaCellClass}" data-metacol="${i}"><textarea rows="3" class="af-productname" data-col="${i}" data-gridrow="${mi}" data-gridcol="${i}">${val.replace(/</g,"&lt;")}</textarea></td>`;
@@ -3492,6 +3522,7 @@ function buildAfterSheetSkeleton(){
     inp.addEventListener("input", ()=>{
       const col = afterColumns[Number(inp.dataset.col)];
       if(!col) return;
+      if(inp.dataset.field === "premium") reformatPremiumInput(inp);
       col[inp.dataset.field] = inp.value;
       if(inp.dataset.field === "premium"){
         const totalEl = document.getElementById("afterPremiumTotalCell");
@@ -3532,7 +3563,7 @@ function applyColumnValuesToDom(i){
   if(pn && pn.value !== (col.productName||"")) pn.value = col.productName||"";
   table.querySelectorAll(`.af-meta-input[data-col="${i}"]`).forEach(inp=>{
     const field = inp.dataset.field;
-    const v = col[field] || "";
+    const v = field === "premium" ? formatPremiumDisplay(col[field]) : (col[field] || "");
     if(inp.value !== v) inp.value = v;
   });
   const totalEl = document.getElementById("afterPremiumTotalCell");
