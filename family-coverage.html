@@ -597,17 +597,86 @@ async function readWorkbookSafe(file){
   const buf = await file.arrayBuffer();
   let wb = null;
   try{
-    wb = XLSX.read(buf, { type:"array" });
+    wb = XLSX.read(buf, { type:"array", cellFormula:true, sheetStubs:true });
     const sn = wb.SheetNames.find(function(n){ return n.includes(SHEET_KEYWORD); });
     if(sn && wb.Sheets[sn]) return wb;
   }catch(e){ /* 아래에서 다시 시도 */ }
   if(typeof JSZip === "undefined") return wb;
   try{
     const cleaned = await wbSanitizeZip(buf);
-    const wb2 = XLSX.read(cleaned, { type:"array" });
+    const wb2 = XLSX.read(cleaned, { type:"array", cellFormula:true, sheetStubs:true });
     console.warn("다른 프로그램(한셀 등)에서 저장한 엑셀이라 속 모양을 맞춰서 다시 읽었습니다.");
     return wb2;
   }catch(e){ return wb; }
+}
+
+
+/* 한셀 등으로 저장해 수식 결과가 비어 있거나 0으로 남은 파일 대비: 수식을 따라가 원본 시트에서 다시 계산한다 */
+function wpSumRange(wb, sheetName, a1, a2){
+  const ws = wb.Sheets[sheetName]; if(!ws) return undefined;
+  let r1, r2;
+  try{ r1 = XLSX.utils.decode_cell(a1); r2 = XLSX.utils.decode_cell(a2); }catch(e){ return undefined; }
+  const R0=Math.min(r1.r,r2.r), R1=Math.max(r1.r,r2.r), C0=Math.min(r1.c,r2.c), C1=Math.max(r1.c,r2.c);
+  if((R1-R0+1)*(C1-C0+1) > 40000) return undefined;
+  let sum=0, seen=false;
+  for(let R=R0;R<=R1;R++) for(let C=C0;C<=C1;C++){
+    const cell = ws[XLSX.utils.encode_cell({r:R,c:C})];
+    if(!cell || cell.t === 'z') continue;
+    let v = cell.v;
+    if(typeof v === 'string'){ const s = v.replace(/,/g,'').replace(/[^0-9.\-]/g,''); if(s === '' || s === '-' || s === '.') continue; v = Number(s); }
+    if(typeof v !== 'number' || !isFinite(v)) continue;
+    sum += v; seen = true;
+  }
+  return seen ? sum : undefined;
+}
+function wpRefParts(ref, defSheet){
+  let m = String(ref).match(/^(?:'([^']+)'|([^'!]+))!\$?([A-Z]{1,3})\$?(\d+)$/);
+  if(m) return { sheet: m[1] || m[2], addr: m[3] + m[4] };
+  m = String(ref).match(/^\$?([A-Z]{1,3})\$?(\d+)$/);
+  if(m) return { sheet: defSheet, addr: m[1] + m[2] };
+  return null;
+}
+function wpResolveCell(wb, sheetName, addr, depth){
+  if(depth > 4) return undefined;
+  const ws = wb.Sheets[sheetName]; if(!ws) return undefined;
+  const c = ws[addr]; if(!c) return undefined;
+  const cached = (c.t === 'z') ? undefined : c.v;
+  if(!c.f) return cached;
+  const f = String(c.f).trim();
+  let m = f.match(/^IF\(\s*((?:'[^']+'|[^'!,]+)!\$?[A-Z]{1,3}\$?\d+)\s*=\s*""\s*,\s*""\s*,\s*((?:'[^']+'|[^'!,]+)!\$?[A-Z]{1,3}\$?\d+)\s*\)$/);
+  if(m){
+    const p = wpRefParts(m[2], sheetName);
+    if(p){ const v = wpResolveCell(wb, p.sheet, p.addr, depth+1); if(v !== undefined && v !== null && v !== '') return v; }
+  }
+  let sh=null, a1=null, a2=null;
+  let rm = f.match(/'([^']+)'!\$?([A-Z]{1,3}\$?\d+)\s*:\s*(?:'[^']+'!)?\$?([A-Z]{1,3}\$?\d+)/);
+  if(rm){ sh = rm[1]; a1 = rm[2]; a2 = rm[3]; }
+  else {
+    rm = f.match(/\$?([A-Z]{1,3})\$?(\d+)\s*:\s*\$?([A-Z]{1,3})\$?(\d+)/);
+    if(rm){ sh = sheetName; a1 = rm[1]+rm[2]; a2 = rm[3]+rm[4]; }
+  }
+  if(sh){ const v = wpSumRange(wb, sh, String(a1).replace(/\$/g,''), String(a2).replace(/\$/g,'')); if(v !== undefined) return v; }
+  const sm = f.match(/^((?:'[^']+'|[^'!]+)!\$?[A-Z]{1,3}\$?\d+)$/);
+  if(sm){ const p = wpRefParts(sm[1], sheetName); if(p){ const v = wpResolveCell(wb, p.sheet, p.addr, depth+1); if(v !== undefined) return v; } }
+  return cached;
+}
+function wpXVal(wb, ws, sheetName, addr){
+  const c = ws[addr];
+  if(!c) return undefined;
+  const cached = (c.t === 'z') ? undefined : c.v;
+  if(!c.f) return cached;
+  let r;
+  try{ r = wpResolveCell(wb, sheetName, addr, 0); }catch(e){ r = undefined; }
+  if(r === undefined || r === null || r === '') return cached;
+  if(cached === undefined || cached === null || cached === '') return r;
+  if(cached === 0 && r !== 0) return r;
+  return cached;
+}
+function wpXText(wb, ws, sheetName, addr){
+  const v = wpXVal(wb, ws, sheetName, addr);
+  if(v === undefined || v === null) return undefined;
+  const s = String(v).replace(/\r?\n/g,' ').trim();
+  return s === '' ? undefined : s;
 }
 
 function parseWorkbookForPerson(workbook, fileName){
@@ -620,9 +689,9 @@ function parseWorkbookForPerson(workbook, fileName){
     return { fileName, name: fileName, error: '"3-1. 보장차이" 시트를 읽지 못했습니다. 엑셀(또는 한셀)에서 한 번 저장한 뒤 다시 올려주세요.' };
   }
 
-  const name = cellText(ws,'D3') || fileName.replace(/\.xlsx$/i,'');
-  const beforeRaw = cellVal(ws,'E7');
-  const afterRaw  = cellVal(ws,'F7');
+  const name = wpXText(workbook, ws, sheetName, 'D3') || fileName.replace(/\.xlsx$/i,'');
+  const beforeRaw = wpXVal(workbook, ws, sheetName, 'E7');
+  const afterRaw  = wpXVal(workbook, ws, sheetName, 'F7');
   const before = parseWon(beforeRaw);
   const after  = parseWon(afterRaw);
 
@@ -630,8 +699,8 @@ function parseWorkbookForPerson(workbook, fileName){
     const secName = cellText(ws, 'C'+sec.anchorRow) || '';
     const items = sec.rows.map(r => {
       const label = cellText(ws, 'D'+r) || '';
-      const bv = cellVal(ws, 'E'+r);
-      const av = cellVal(ws, 'F'+r);
+      const bv = wpXVal(workbook, ws, sheetName, 'E'+r);
+      const av = wpXVal(workbook, ws, sheetName, 'F'+r);
       return {
         row: r,
         label,
