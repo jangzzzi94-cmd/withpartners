@@ -883,15 +883,19 @@ function processData(baseMatrix, detailMatrix, rxRecs){
     if(!rxVisitsByCode.has(code)) rxVisitsByCode.set(code, []);
     rxVisitsByCode.get(code).push({ dk, inst: normInst(row[2]) });
   }
-  // 이 상병코드로 방문한 날, 그 병원(외래 처방)·약국(조제)에서 나온 먹는 약 이름 (입원 중 투약, 주사·수액 제외, 같은 약은 한 번만)
+  // 이 상병코드로 방문한 날 그 병원·약국에서 나온 약 이름 (같은 약은 한 번만)
+  //  - 주사·수액 등은 뺀다
+  //  - 약국 조제약은 전부 적는다
+  //  - 병원(외래·입원)에서 받은 건 끝 단위가 정/캡슐인 것만 약으로 보고 적는다 (입원 중 받은 먹는 약도 포함)
   const rxDrugsFor = (code)=>{
     const visits = rxVisitsByCode.get(code) || [];
     const seen = new Set(), out = [];
     const recs = rxRecs.slice().sort((x,y)=> x.date.localeCompare(y.date) || x.no - y.no);
     for(const rec of recs){
-      if(rec.kind === "입원") continue;
       const nm = rxShortName(rec.drug);
       if(!nm || RX_EXCLUDE_RE.test(nm)) continue;
+      const fromPharmacy = rec.kind === "처방조제" || /약국$/.test(rec.place);
+      if(!fromPharmacy && !/(정|캡슐)\)$/.test(rec.drug)) continue;
       const pi = normInst(rec.place);
       if(!visits.some(v=> v.dk === rec.date && instMatch(v.inst, pi))) continue;
       if(seen.has(nm)) continue;
