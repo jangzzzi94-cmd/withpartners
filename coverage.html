@@ -66,6 +66,30 @@ table.preview td.meta-cell.kept-cell{background:#e8c547;}
 table.grid td.meta-cell.kept-cell{background:#e8c547;}
 table.grid td.limit-warn-cell{background:#fdecea;outline:2px solid #e74c3c;outline-offset:-2px;cursor:help;}
 /* 경고 칸에 마우스를 올렸을 때 뜨는 "보험사 원본 한도표" 창 */
+/* 당타사한도 안내문구 + 당타사한도표 탭 */
+.limit-note-strong{margin:10px 0 2px;padding:11px 14px;border-radius:10px;background:#fff3f3;border:1px solid #f0bcbc;
+  color:#b42318;font-weight:800;font-size:14px;line-height:1.55;}
+.limit-ins-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px;}
+.limit-ins-tab{background:#eef2f8;border:1px solid var(--line);border-radius:999px;padding:6px 14px;
+  font-size:12.5px;cursor:pointer;color:var(--ink-soft);}
+.limit-ins-tab:hover{background:#e3eaf5;}
+.limit-ins-tab.active{background:var(--amber);border-color:var(--amber);color:#fff;font-weight:700;}
+.limit-srcbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:9px 12px;border:1px solid var(--line);
+  border-radius:10px;background:#f6f9ff;font-size:13px;}
+.limit-srcbar-btns{margin-left:auto;display:flex;gap:6px;}
+.limit-srcbar-btns button{background:#fff;border:1px solid var(--line);border-radius:7px;padding:4px 10px;
+  font-size:12px;cursor:pointer;color:var(--ink);}
+.limit-srcbar-btns button:hover{background:#eef3fa;}
+.limit-note-cell{white-space:normal;font-size:12px;color:var(--ink-soft);line-height:1.45;}
+#limitsFileView{margin:10px 0 14px;border:1px solid var(--line);border-radius:10px;background:#fbfcfe;
+  padding:10px;overflow:auto;max-height:74vh;}
+#limitsFileView img{width:100%;height:auto;display:block;border-radius:6px;}
+#limitsFileView iframe{width:100%;height:68vh;border:0;background:#fff;border-radius:6px;}
+#limitsFileView .lsb-msg{padding:22px 10px;text-align:center;color:var(--ink-soft);font-size:13px;}
+#limitsFileView .lsb-hint{margin-top:8px;font-size:12px;color:var(--ink-soft);text-align:center;}
+#limitsFileView .lsb-tbl{border-collapse:collapse;width:100%;font-size:12px;background:#fff;}
+#limitsFileView .lsb-tbl th,#limitsFileView .lsb-tbl td{border:1px solid var(--line);padding:4px 6px;white-space:nowrap;}
+#limitsFileView .lsb-tbl th{background:#eef3fa;font-weight:700;}
 #limitSrcBox{position:fixed;z-index:300;display:none;width:min(680px,92vw);max-height:76vh;background:#fff;
   border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 44px rgba(15,37,69,.28);overflow:hidden;}
 #limitSrcBox.on{display:flex;flex-direction:column;}
@@ -252,6 +276,7 @@ table.summary-table thead td{font-weight:700;background:#f2f4f8;color:var(--ink-
   <button class="sheettab" data-sheet="switch">승환계약</button>
   <button class="sheettab" data-sheet="cancel">해지리스트</button>
   <button class="sheettab" data-sheet="master">마스터</button>
+  <button class="sheettab" data-sheet="limits">당타사한도표</button>
 </div>
 </div>
 
@@ -314,6 +339,7 @@ table.summary-table thead td{font-weight:700;background:#f2f4f8;color:var(--ink-
         <button type="button" class="secondary" data-sheetimg="after">🖼 이미지 저장</button>
       </div>
     </div>
+    <div id="limitWarnNotice" class="limit-note-strong" style="display:none;margin:0 0 12px;">직업/나이/병력에 따라서 한도가 달라져 최소한도로 적용시켜놨습니다. 한도표 참고하시고 설계해주세요</div>
     <div class="scrollwrap"><table class="grid" id="afterTable"></table></div>
   </div>
 </div>
@@ -407,6 +433,24 @@ table.summary-table thead td{font-weight:700;background:#f2f4f8;color:var(--ink-
     </div>
     <div class="sub" style="margin-bottom:8px;">엑셀 마스터 시트처럼 아래 표에 바로 기입하세요. 별도의 "저장" 버튼 없이, 입력하면 잠시 후 자동으로 저장됩니다. 맨 오른쪽은 항상 새 플랜을 적을 수 있는 빈 열입니다.</div>
     <div class="scrollwrap"><table class="grid" id="masterTable"></table></div>
+  </div>
+</div>
+
+<!-- ============================== 시트: 당타사한도표 ============================== -->
+<div id="sheet-limits" class="sheetpanel" style="display:none;">
+  <div class="card" id="limitsCard">
+    <div class="row sheet-head" style="justify-content:space-between;">
+      <h2 class="head-left">당타사한도표 — 보험사별 등록 현황</h2>
+      <div class="head-right" style="display:flex;align-items:center;gap:8px;">
+        <button type="button" class="secondary" id="limitsReloadBtn" style="font-size:12px;padding:7px 12px;">↻ 새로고침</button>
+      </div>
+    </div>
+    <div class="limit-note-strong">직업/나이/병력에 따라서 한도가 달라져 최소한도로 적용시켜놨습니다. 한도표 참고하시고 설계해주세요</div>
+    <div class="sub" style="margin:10px 0 10px;">보험사를 고르면 등록된 담보별 당타사한도와 원본 한도표를 바로 볼 수 있습니다. 금액 단위는 <b>만원</b>입니다.</div>
+    <div class="limit-ins-tabs" id="limitInsTabs"></div>
+    <div id="limitsSrcBar" class="limit-srcbar"></div>
+    <div id="limitsFileView"></div>
+    <div class="scrollwrap"><table class="grid" id="limitsTable"></table></div>
   </div>
 </div>
 
@@ -3138,6 +3182,8 @@ function applyLimitWarningsToDom(){
   const table = document.getElementById("afterTable");
   if(!table) return;
   const warnings = computeLimitWarnings();
+  const limitNotice = document.getElementById("limitWarnNotice");
+  if(limitNotice) limitNotice.style.display = Object.keys(warnings).length ? "block" : "none";
   table.querySelectorAll(".af-item").forEach(inp=>{
     const key = inp.dataset.col + "|" + inp.dataset.row;
     const td = inp.closest("td");
@@ -3320,6 +3366,7 @@ function limitFileWhen(iso){
     bodyEl.innerHTML = "<div class='lsb-msg'>화면에서 바로 볼 수 없는 형식입니다. 다운로드해서 확인해주세요.</div>";
   }
 
+  window.__wpRenderLimitFile = renderFile;
   async function showFor(td, insurer){
     const f = limitFileFor(insurer, td.dataset.limitRow);
     const el = ensureBox();
@@ -4138,6 +4185,128 @@ document.querySelectorAll("[data-sheetimg]").forEach(btn=>{
   if(b) b.addEventListener("click", saveAllSheetImages);
 })();
 
+
+// ---------------------------------------------------------------------
+// 당타사한도표 탭
+//  - 관리자 페이지에 등록해 둔 보험사별 당타사한도를 보기 전용으로 보여주고,
+//    원본 한도표(이미지/PDF/엑셀)도 이 화면에서 바로 열어볼 수 있게 한다.
+// ---------------------------------------------------------------------
+let limitsSheetInsurer = null;
+let limitsSheetLoaded = false;
+
+function lesc(v){ return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"); }
+function limitsRowLabel(row){
+  for(let i = 0; i < ROW_DEFS.length; i++){ if(String(ROW_DEFS[i][0]) === String(row)) return ROW_DEFS[i][2]; }
+  return "담보 " + row;
+}
+// ROW_DEFS 의 구분(그룹)명은 그룹의 첫 줄에만 적혀 있어서 위로 거슬러 올라가 찾는다.
+function limitsRowGroup(row){
+  let g = "";
+  for(let i = 0; i < ROW_DEFS.length; i++){
+    if(ROW_DEFS[i][1]) g = ROW_DEFS[i][1];
+    if(String(ROW_DEFS[i][0]) === String(row)) return g;
+  }
+  return "";
+}
+function limitsInsurerList(){
+  return Object.keys(otherCompanyLimitsMap || {}).sort(function(a, b){ return String(a).localeCompare(String(b), "ko"); });
+}
+function limitsWon(v){ return (v === null || v === undefined || v === "") ? "-" : Number(v).toLocaleString() + "만원"; }
+function renderLimitsInsTabs(){
+  const wrap = document.getElementById("limitInsTabs");
+  if(!wrap) return;
+  const list = limitsInsurerList();
+  if(!list.length){
+    wrap.innerHTML = '<span class="sub" style="margin:0;">등록된 당타사한도가 없습니다. 관리자 페이지에서 먼저 등록해주세요.</span>';
+    limitsSheetInsurer = null;
+    return;
+  }
+  if(!limitsSheetInsurer || list.indexOf(limitsSheetInsurer) === -1) limitsSheetInsurer = list[0];
+  wrap.innerHTML = list.map(function(n){
+    return '<button type="button" class="limit-ins-tab' + (n === limitsSheetInsurer ? " active" : "") + '" data-ins="' + lesc(n) + '">' + lesc(n) + "</button>";
+  }).join("");
+  wrap.querySelectorAll(".limit-ins-tab").forEach(function(b){
+    b.addEventListener("click", function(){ limitsSheetInsurer = b.dataset.ins; renderLimitsSheet(); });
+  });
+}
+function renderLimitsTable(){
+  const table = document.getElementById("limitsTable");
+  if(!table) return;
+  const rows = (otherCompanyLimitsMap || {})[limitsSheetInsurer] || {};
+  const keys = Object.keys(rows).map(Number).sort(function(a, b){ return a - b; });
+  if(!keys.length){ table.innerHTML = '<tbody><tr><td class="label">등록된 담보가 없습니다.</td></tr></tbody>'; return; }
+  let html = '<colgroup><col style="width:120px"><col style="width:215px"><col style="width:130px"><col style="width:150px"><col style="width:140px"><col style="width:180px"><col></colgroup>';
+  html += '<thead><tr><th class="label">구분</th><th class="label">담보명</th><th class="label">① 합산한도(일반)</th><th class="label">① 합산한도(실손가입자)</th><th class="label">② N개월 이내 건수</th><th class="label">③ N개월 이내 합산한도초과</th><th class="label">메모</th></tr></thead><tbody>';
+  keys.forEach(function(row){
+    const r = rows[row] || {};
+    const cnt = (r.count_limit_months || r.count_limit_count)
+      ? ((r.count_limit_months || "-") + "개월 / " + (r.count_limit_count || "-") + "건") : "-";
+    const amt = (r.amount_limit_months || r.amount_limit_amount)
+      ? ((r.amount_limit_months || "-") + "개월 / " + limitsWon(r.amount_limit_amount)) : "-";
+    html += '<tr><td class="label">' + lesc(limitsRowGroup(row)) + "</td>"
+      + '<td class="label">' + lesc(limitsRowLabel(row)) + "</td>"
+      + "<td>" + limitsWon(r.max_total_limit) + "</td>"
+      + "<td>" + limitsWon(r.max_total_limit_silson) + "</td>"
+      + "<td>" + lesc(cnt) + "</td>"
+      + "<td>" + lesc(amt) + "</td>"
+      + '<td class="limit-note-cell">' + lesc(r.note || "") + "</td></tr>";
+  });
+  table.innerHTML = html + "</tbody>";
+}
+async function renderLimitsFile(){
+  const bar = document.getElementById("limitsSrcBar");
+  const view = document.getElementById("limitsFileView");
+  if(!bar || !view) return;
+  const f = limitsSheetInsurer ? limitFileFor(limitsSheetInsurer, null) : null;
+  if(!f){
+    bar.innerHTML = '<span class="sub" style="margin:0;">이 보험사는 아직 원본 한도표 파일이 올라와 있지 않습니다.</span>';
+    view.innerHTML = "";
+    return;
+  }
+  const url = getLimitFileUrl(f.file_path);
+  bar.innerHTML = "<b>📎 " + lesc(f.file_name || "한도표") + '</b> <span class="sub" style="margin:0;">· 최신화 ' + lesc(limitFileWhen(f.uploaded_at)) + "</span>"
+    + '<span class="limit-srcbar-btns"><button type="button" id="limitsOpenBtn">크게 보기</button>'
+    + '<button type="button" id="limitsDlBtn">다운로드</button></span>';
+  document.getElementById("limitsOpenBtn").addEventListener("click", function(){ window.open(url, "_blank", "noopener"); });
+  document.getElementById("limitsDlBtn").addEventListener("click", async function(){
+    try{
+      const blob = await (await fetch(url)).blob();
+      const u = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = u; a.download = f.file_name || "당타사한도";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(u); }, 4000);
+    }catch(e){ window.open(url, "_blank", "noopener"); }
+  });
+  view.innerHTML = '<div class="lsb-msg">원본을 불러오는 중…</div>';
+  if(typeof window.__wpRenderLimitFile === "function"){
+    try{ await window.__wpRenderLimitFile(view, f); }
+    catch(e){ view.innerHTML = '<div class="lsb-msg">미리보기를 만들지 못했습니다. 위의 "크게 보기"를 눌러주세요.</div>'; }
+  } else {
+    view.innerHTML = '<div class="lsb-msg">미리보기를 만들지 못했습니다. 위의 "크게 보기"를 눌러주세요.</div>';
+  }
+}
+async function renderLimitsSheet(){
+  const rbtn = document.getElementById("limitsReloadBtn");
+  if(rbtn && rbtn.dataset.bound !== "1"){
+    rbtn.dataset.bound = "1";
+    rbtn.addEventListener("click", async function(){
+      rbtn.disabled = true;
+      try{ await loadOtherCompanyLimits(); await loadLimitFiles(); }catch(e){}
+      rbtn.disabled = false;
+      renderLimitsInsTabs(); renderLimitsTable(); renderLimitsFile();
+      if(typeof applyLimitWarningsToDom === "function") applyLimitWarningsToDom();
+    });
+  }
+  if(!limitsSheetLoaded){
+    limitsSheetLoaded = true;
+    try{ await loadOtherCompanyLimits(); await loadLimitFiles(); }catch(e){}
+  }
+  renderLimitsInsTabs();
+  renderLimitsTable();
+  renderLimitsFile();
+}
+
 document.querySelectorAll(".sheettab").forEach(btn=>{
   btn.addEventListener("click", ()=>{
     document.querySelectorAll(".sheettab").forEach(b=>b.classList.remove("active"));
@@ -4150,6 +4319,7 @@ document.querySelectorAll(".sheettab").forEach(btn=>{
     if(btn.dataset.sheet === "diff") renderDiffSheet();
     if(btn.dataset.sheet === "switch") renderSwitchSheet();
     if(btn.dataset.sheet === "cancel") renderCancelSheet();
+    if(btn.dataset.sheet === "limits") renderLimitsSheet();
     // 숨겨져 있던 탭은 높이를 잴 수 없어 줄 고정이 계산되지 않으므로, 열릴 때 다시 잡아준다
     if(btn.dataset.sheet === "before") applyStickyMeta(document.getElementById("previewTable"));
     if(btn.dataset.sheet === "after") applyStickyMeta(document.getElementById("afterTable"));
