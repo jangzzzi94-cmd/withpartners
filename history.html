@@ -181,7 +181,7 @@ button.secondary:hover{background:#e2eee2;}
 <div class="kind-item" data-kind="rx"><i class="dot"></i><span class="klabel">처방조제</span><span class="kfile">없음</span></div>
 <div class="kind-item" data-kind="med3"><i class="dot"></i><span class="klabel">투약이력(3개월)</span><span class="kfile">없음</span></div>
 </div>
-<div class="med3-base"><span>투약이력 기준일(요청일)</span><input id="med3Base" inputmode="numeric" maxlength="8" placeholder="yyyymmdd (예: 20261208)" autocomplete="off"><span class="med3-hint">비워두면 파일의 조회일, 없으면 오늘 날짜 기준으로 3개월 이내를 봅니다</span></div>
+<div class="med3-base"><span>투약이력 기준일(요청일)</span><input id="med3Base" type="text" inputmode="numeric" maxlength="8" placeholder="yyyymmdd (예: 20261208)" autocomplete="off" autocorrect="off" spellcheck="false" readonly data-lpignore="true" data-1p-ignore="true" data-form-type="other"><span class="med3-hint">비워두면 파일의 조회일, 없으면 오늘 날짜 기준으로 3개월 이내를 봅니다</span></div>
 <div class="kind-unknown" id="kindUnknown"></div>
 </div>
 <div class="run-row">
@@ -1548,6 +1548,36 @@ function officeDecrypt(u8, password){
 }
 
 /* ===== 투약이력(3개월): 암호 걸린 엑셀 풀기 + 투약 내역 읽기 + 3개월 이내 요약 ===== */
+// 브라우저 자동완성·저장된 비밀번호가 들어가지 않게 막는다
+// (type=password 를 쓰면 크롬이 저장된 비밀번호를 채우므로, 일반 글자칸 + 점으로 가리기)
+function noAutofill(inp, mask){
+  inp.type = "text";
+  inp.setAttribute("autocomplete", "off");
+  inp.setAttribute("autocorrect", "off");
+  inp.setAttribute("autocapitalize", "off");
+  inp.setAttribute("spellcheck", "false");
+  inp.setAttribute("name", "wp_" + Math.random().toString(36).slice(2));
+  inp.setAttribute("data-lpignore", "true");
+  inp.setAttribute("data-1p-ignore", "true");
+  inp.setAttribute("data-form-type", "other");
+  if(mask) inp.style.webkitTextSecurity = "disc";
+  // 처음엔 읽기 전용으로 두었다가 직접 클릭/포커스할 때 풀어서 자동기입을 막는다
+  inp.readOnly = true;
+  const unlock = ()=>{ inp.readOnly = false; };
+  inp.addEventListener("focus", unlock); inp.addEventListener("pointerdown", unlock);
+  return inp;
+}
+(function guardMed3Base(){
+  const el = document.getElementById("med3Base");
+  if(!el) return;
+  noAutofill(el, false);
+  let typed = false;
+  el.addEventListener("keydown", ()=>{ typed = true; });
+  el.addEventListener("paste", ()=>{ typed = true; });
+  el.addEventListener("input", ()=>{ if(!typed) el.value = ""; el.value = el.value.replace(/\D/g, "").slice(0, 8); });
+  // 크롬이 늦게 채워 넣는 값도 지운다 (직접 입력한 값은 유지)
+  [0, 300, 1000, 2500].forEach(ms=> setTimeout(()=>{ if(!typed) el.value = ""; }, ms));
+})();
 // 엑셀 비밀번호 입력창 (생년월일 등 yyyymmdd 형식 안내)
 function askXlsPassword(fileName, isRetry){
   return new Promise(function(resolve){
@@ -1557,7 +1587,7 @@ function askXlsPassword(fileName, isRetry){
     const p = document.createElement("p");
     p.textContent = "‘" + fileName + "’ 파일에 비밀번호가 걸려 있습니다. 비밀번호를 입력하시면 바로 풀어서 인식합니다.";
     const inp = document.createElement("input");
-    inp.type = "password"; inp.inputMode = "numeric"; inp.autocomplete = "off";
+    noAutofill(inp, true); inp.inputMode = "numeric";
     inp.placeholder = "yyyymmdd (예: 19940506)";
     const ex = document.createElement("div");
     ex.style.cssText = "margin-top:8px;font-size:12px;color:#6b7684;line-height:1.6;";
@@ -1565,7 +1595,7 @@ function askXlsPassword(fileName, isRetry){
     const showWrap = document.createElement("label");
     showWrap.style.cssText = "display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:#6b7684;cursor:pointer;";
     const show = document.createElement("input"); show.type = "checkbox"; show.style.cssText = "width:auto;margin:0;padding:0;box-shadow:none;";
-    show.addEventListener("change", ()=>{ inp.type = show.checked ? "text" : "password"; });
+    show.addEventListener("change", ()=>{ inp.style.webkitTextSecurity = show.checked ? "none" : "disc"; });
     showWrap.appendChild(show); showWrap.appendChild(document.createTextNode("입력한 비밀번호 보기"));
     const err = document.createElement("div");
     err.className = "wppw-err" + (isRetry ? " on" : "");
@@ -1627,7 +1657,9 @@ function parseMedRows(rows){
   const col = {
     drug: find(/(약품|제품|의약품|약)명|처방약/, /성분/),
     date: find(/(조제|처방|투약|진료|복용|교부|투여)(일자|일시|일|개시일)|일자|날짜/),
-    inst: find(/약국|기관|병원|의원|조제처|처방처/, /일자|일시|날짜|코드/),
+    // 병원명은 "처방기관"을 먼저 쓰고, 없으면 기관/병원/약국 칸을 쓴다
+    inst: (()=>{ const i = find(/처방(기관|처|병원)/); return i>=0 ? i : find(/약국|기관|병원|의원|조제처/, /일자|일시|날짜|코드/); })(),
+    code: find(/(약품|제품)코드/),
     ingr: find(/성분/),
     eff:  find(/효능|약효|분류/),
     days: find(/투약일수|투여일수|일수/)
@@ -1647,7 +1679,8 @@ function parseMedRows(rows){
     recs.push({ date, inst, drug,
       ingr: col.ingr>=0 ? String(r[col.ingr]||"").trim() : "",
       eff:  col.eff>=0  ? String(r[col.eff]||"").trim()  : "",
-      days: col.days>=0 ? String(r[col.days]||"").trim() : "" });
+      days: col.days>=0 ? String(r[col.days]||"").trim() : "",
+      code: col.code>=0 ? String(r[col.code]||"").trim() : "" });
   }
   // 표 위쪽에서 조회일/발급일/요청일을 찾아둔다 (3개월 기준일)
   let refDate = "";
@@ -1690,7 +1723,7 @@ function minus3Months(key){
 // 약 이름으로 "이 약을 주로 쓰는 진단명" 예시를 가져온다 (Supabase 함수 → 공공데이터포털 심평원 API)
 async function fetchDrugDx(recs){
   const items = [], seen = new Set();
-  recs.forEach(r=>{ const k = r.drug; if(!seen.has(k)){ seen.add(k); items.push({ drug:r.drug, ingr:r.ingr||"" }); } });
+  recs.forEach(r=>{ const k = r.drug; if(!seen.has(k)){ seen.add(k); items.push({ drug:r.drug, ingr:r.ingr||"", code:r.code||"" }); } });
   if(!items.length || typeof supabaseClient === "undefined") return [];
   try{
     const call = supabaseClient.functions.invoke("drug-dx", { body:{ items } });
@@ -1706,7 +1739,8 @@ async function fetchDrugDx(recs){
       .map(([k])=>{ const [code, name] = k.split("|"); return `${name} / ${code}`; });
   }catch(e){ console.warn("진단명 예시 조회 실패", e); return []; }
 }
-// 간편/표준체 맨 위에 붙일 [3개월 이내] 블록
+// 간편/표준체 맨 위에 붙일 [3개월 이내] 블록 (병원(처방기관)별로 따로 적는다)
+const MED_FLUID_RE = /수액|식염|포도당|하트만|링거|플라스콘|생리식염|주사용수|혈액대용/;
 async function buildMed3Texts(){
   const f = kindFiles.med3; if(!f) return null;
   const info = FILE_CACHE.get(f); if(!info || !info.med) return null;
@@ -1715,16 +1749,32 @@ async function buildMed3Texts(){
                             .sort((a,b)=> a.date.localeCompare(b.date));
   const line = `\nㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡ\n\n`;
   if(!recs.length){ const t = `📌[3개월 이내]\n- 투약 이력 없음 (${fromKey} ~ ${baseKey})\n` + line; return { a:t, b:t }; }
-  const dates = Array.from(new Set(recs.map(r=>r.date))).sort();
-  const drugs = [];
-  recs.forEach(r=>{ const nm = rxShortName(r.drug); if(nm && !RX_EXCLUDE_RE.test(nm) && !drugs.includes(nm)) drugs.push(nm); });
+  // 병원별로 묶기 (처음 다닌 날짜 순)
+  const groups = [];
+  recs.forEach(r=>{
+    const key = normInst(r.inst) || "(기관명 없음)";
+    let g = groups.find(x=>x.key===key);
+    if(!g){ g = { key, name: r.inst || "(기관명 없음)", recs: [] }; groups.push(g); }
+    g.recs.push(r);
+  });
   if(!info.dxCache) info.dxCache = {};
-  const ck = fromKey + "~" + baseKey;
-  if(!info.dxCache[ck]) info.dxCache[ck] = await fetchDrugDx(recs.filter(r=>{ const nm = rxShortName(r.drug); return nm && !RX_EXCLUDE_RE.test(nm); }));
-  const dx = info.dxCache[ck];
-  const t = `📌[3개월 이내]\n-진단명 : ` + (dx.length ? "\n" + dx.join("\n") : "") +
-            `\n-기간 : ${dates[0]} ~ ${dates[dates.length-1]}\n-통원 : ${dates.length}일\n`;
-  return { a: t + line, b: t + (drugs.length ? `\n💊 약제명\n${drugs.join(" / ")}\n` : "") + line };
+  let A = "", B = "";
+  for(let gi=0; gi<groups.length; gi++){
+    const g = groups[gi];
+    const dates = Array.from(new Set(g.recs.map(r=>r.date))).sort();
+    const drugs = [];
+    g.recs.forEach(r=>{ const nm = rxShortName(r.drug); if(nm && !RX_EXCLUDE_RE.test(nm) && !drugs.includes(nm)) drugs.push(nm); });
+    const ck = fromKey + "~" + baseKey + "|" + g.key;
+    if(!info.dxCache[ck]) info.dxCache[ck] = await fetchDrugDx(g.recs.filter(r=> !MED_FLUID_RE.test(r.drug) && !MED_FLUID_RE.test(r.eff||"")));
+    const dx = info.dxCache[ck];
+    const t = `📌[3개월 이내${groups.length>1 ? " " + (gi+1) : ""}]\n-병원명 : ${g.name}\n-진단명 : ` + (dx.length ? "\n" + dx.join("\n") : "") +
+              `\n-기간 : ${dates[0]} ~ ${dates[dates.length-1]}\n-통원 : ${dates.length}일\n`;
+    // 3개월 이내 건은 간편/표준체 모두 약제명까지 똑같이 적는다
+    const blk = t + (drugs.length ? `\n💊 약제명\n${drugs.join(" / ")}\n` : "") + line;
+    A += blk;
+    B += blk;
+  }
+  return { a: A, b: B };
 }
 
 function updateRunBtn(){ document.getElementById("runBtn").disabled = (typeof analyzing !== "undefined" && analyzing) || !((file1 && file2) || (file3 && file4)); }
@@ -1949,7 +1999,7 @@ document.getElementById("footNote").textContent =
       p.textContent = '올리신 PDF에 비밀번호가 걸려 있습니다. 비밀번호를 입력하시면 자동으로 풀고 작업을 이어갑니다.';
 
       var inp = document.createElement('input');
-      inp.type = 'password';
+      if (typeof noAutofill === 'function') noAutofill(inp, true); else inp.type = 'password';
       inp.placeholder = '비밀번호';
       inp.autocomplete = 'off';
 
