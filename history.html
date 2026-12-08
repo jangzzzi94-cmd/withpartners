@@ -98,25 +98,22 @@ td.surg-hit{background:var(--pink);}
 .dxm-title{font-size:18px;font-weight:800;}
 .dxm-title span{font-weight:600;color:#4e5968;font-size:16px;}
 .dxm-x{border:none;background:none;font-size:20px;cursor:pointer;color:#6b7684;padding:4px 8px;}
-.dxm-body{flex:1;overflow:auto;padding:16px 22px;font-size:15px;}
-.dxm-picked{background:#e8f6ec;border:1px solid #bfe5c9;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:14px;color:#1d6b33;}
-.dxm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;}
-.dxm-common{border:1.5px solid #ffd43b;background:#fffbea;border-radius:12px;padding:12px 12px 8px;margin-bottom:14px;}
-.dxm-common h4{margin:0 0 8px;font-size:15px;color:#5c4400;}
-.dxm-common h4 span{font-weight:500;font-size:12.5px;color:#8a6d00;margin-left:6px;}
-.dxm-common .dxitem small{display:block;font-size:12px;color:#8a94a6;margin-top:1px;}
-.dxmodal .dxm-common .dxitem em.cnt{color:#b07d00;font-weight:700;font-size:12.5px;white-space:nowrap;}
-.dxm-drug{border:1px solid #e5e8ef;border-radius:12px;padding:12px 12px 8px;}
-.dxm-drug h4{margin:0 0 8px;font-size:15px;color:#333d4b;}
-.dxmodal .dxitem{display:flex;gap:10px;align-items:center;padding:9px 10px;border-radius:8px;cursor:pointer;font-size:15px;}
-.dxmodal .dxitem:hover{background:#f2f5fb;}
-.dxmodal .dxitem.on{background:#e8f6ec;}
-.dxmodal .dxitem i{font-style:normal;color:#2fb344;font-size:17px;}
-.dxmodal .dxitem b{font-family:var(--mono);min-width:44px;}
-.dxmodal .dxitem span{flex:1;}
-.dxmodal .dxitem em{font-style:normal;color:#8a94a6;font-size:12.5px;}
+.dxm-top{padding:12px 22px 10px;border-bottom:1px solid #f1f3f6;}
+.dxm-meta{font-size:14px;color:#333d4b;line-height:1.6;}
+.dxm-help{font-size:12.5px;color:#6b7684;margin:4px 0 10px;}
+.dxm-search{width:100%;box-sizing:border-box;padding:11px 14px;border:1px solid #d9dee8;border-radius:10px;font-size:15px;font-family:inherit;outline:none;}
+.dxm-search:focus{border-color:#4c6ef5;box-shadow:0 0 0 3px rgba(76,110,245,.12);}
+.dxm-body{flex:1;overflow:auto;padding:14px 22px 18px;}
+.dxm-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;}
+.dxcard{position:relative;border:1px solid #e1e5ec;border-radius:12px;padding:12px 16px 12px;cursor:pointer;background:#fff;transition:background .12s,border-color .12s;}
+.dxcard:hover{border-color:#aab6d3;background:#f8faff;}
+.dxcard .c{font-size:19px;font-weight:800;color:#1c2b5a;font-family:inherit;letter-spacing:.2px;}
+.dxcard .n{font-size:15px;font-weight:700;color:#1c2330;margin-top:2px;line-height:1.4;}
+.dxcard .d{font-size:12px;color:#8a94a6;margin-top:6px;line-height:1.45;}
+.dxcard.on{background:#e6f7eb;border-color:#2fb344;box-shadow:0 0 0 1px #2fb344 inset;}
+.dxcard.on .c,.dxcard.on .n{color:#14532d;}
+.dxcard .dxchk{position:absolute;top:10px;right:12px;width:22px;height:22px;border-radius:50%;background:#2fb344;color:#fff;font-style:normal;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;}
 .dxmodal .dxnote{color:#6b7684;margin:10px 2px;font-size:14px;}
-.dxmodal .dxnote.small{font-size:13px;margin:4px 6px;}
 .dxm-foot{display:flex;align-items:center;gap:10px;padding:14px 22px;border-top:1px solid #eef0f4;}
 .dxm-count{flex:1;color:#6b7684;font-size:14px;}
 .dxmodal button.dxclear,.dxmodal button.dxretry{font:inherit;font-size:14px;padding:8px 14px;border:1px solid #d9dee8;border-radius:8px;background:#fff;cursor:pointer;}
@@ -1934,20 +1931,28 @@ function renderMedTextInto(el, text){
   refreshDxButtons();
 }
 // ---- 진단명 선택 창 (버튼을 누르면 화면 가운데 큰 창) ----
+// 약별 진단 예시를 하나로 합쳐 카드로 보여준다: 여러 약에 겹치는 진단이 위로, 같으면 처방 비중 순.
 let dxPop = null, dxModal = null;
 function escH(s){ return String(s==null?"":s).replace(/[&<>"]/g, c=>({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c])); }
 function ensureDxModal(){
   if(dxModal) return dxModal;
   dxModal = document.createElement("div"); dxModal.className = "dxmodal-bg"; dxModal.style.display = "none";
-  dxModal.innerHTML = '<div class="dxmodal" role="dialog" aria-modal="true"><div class="dxm-head"><div class="dxm-title"></div><button type="button" class="dxm-x" aria-label="닫기">✕</button></div><div class="dxm-body"></div><div class="dxm-foot"><span class="dxm-count"></span><button type="button" class="dxclear">선택 지우기</button><button type="button" class="dxm-done">선택 완료</button></div></div>';
+  dxModal.innerHTML = '<div class="dxmodal" role="dialog" aria-modal="true">'
+    + '<div class="dxm-head"><div class="dxm-title"></div><button type="button" class="dxm-x" aria-label="닫기">✕</button></div>'
+    + '<div class="dxm-top"><div class="dxm-meta"></div><div class="dxm-help">이 병원에서 받은 약을 처방할 때 많이 쓰는 진단코드예요 (심평원 사용량 순 · 여러 약에 겹치는 진단이 위로). 눌러서 고르세요. 여러 개 선택할 수 있어요.</div>'
+    + '<input type="text" class="dxm-search" placeholder="🔍 코드나 병명으로 찾기 (예: F51, 수면)" autocomplete="off" spellcheck="false"></div>'
+    + '<div class="dxm-body"></div>'
+    + '<div class="dxm-foot"><span class="dxm-count"></span><button type="button" class="dxclear">선택 지우기</button><button type="button" class="dxm-done">선택 완료</button></div></div>';
   dxPop = dxModal.querySelector(".dxm-body");
+  const search = dxModal.querySelector(".dxm-search");
+  search.addEventListener("input", ()=>{ const gi = +dxModal.dataset.g; if(MED3_GROUPS[gi]) fillDxPop(gi); });
   dxModal.addEventListener("click", e=>{
     if(e.target === dxModal || e.target.closest(".dxm-x") || e.target.closest(".dxm-done")){ hideDxPop(); return; }
     const gi = +dxModal.dataset.g, g = MED3_GROUPS[gi]; if(!g) return;
     const it = e.target.closest("[data-code]");
     if(it){
       const code = it.dataset.code, name = it.dataset.name;
-      const idx = g.sel.findIndex(s=>s.code===code && s.name===name);
+      const idx = g.sel.findIndex(s=>s.code===code);
       if(idx >= 0) g.sel.splice(idx, 1); else g.sel.push({ code, name });
       refreshDxButtons(); fillDxPop(gi);
     } else if(e.target.closest(".dxclear")){ g.sel = []; refreshDxButtons(); fillDxPop(gi); }
@@ -1957,56 +1962,47 @@ function ensureDxModal(){
   document.body.appendChild(dxModal);
   return dxModal;
 }
+// 약별 목록 -> 진단코드 하나당 카드 하나 (어떤 약에서 나왔는지 함께)
+function mergedDx(g){
+  const agg = new Map();
+  (g.items||[]).forEach(it=> (it.dx||[]).forEach(d=>{
+    const o = agg.get(d.code) || { code: d.code, name: d.name, drugs: [], score: 0 };
+    if(!o.drugs.includes(it.label)) o.drugs.push(it.label);
+    o.score += d.share || 0;
+    agg.set(d.code, o);
+  }));
+  return Array.from(agg.values()).sort((a,b)=> b.drugs.length - a.drugs.length || b.score - a.score);
+}
 function fillDxPop(gi){
   const g = MED3_GROUPS[gi]; if(!g || !dxModal) return;
   dxModal.dataset.g = gi;
-  dxModal.querySelector(".dxm-title").innerHTML = `진단명 선택 <span>· ${escH(g.name)}</span>`;
-  dxModal.querySelector(".dxm-count").textContent = g.sel.length ? `${g.sel.length}개 선택됨` : "여러 개 선택할 수 있어요";
+  dxModal.querySelector(".dxm-title").textContent = `진단명 선택 — ${g.name}`;
+  const meta = [g.period, g.visits ? `통원 ${g.visits}일` : "", g.drugText ? `💊 ${g.drugText}` : ""].filter(Boolean).join(" · ");
+  dxModal.querySelector(".dxm-meta").textContent = meta;
+  dxModal.querySelector(".dxm-count").textContent = g.sel.length ? `${g.sel.length}개 선택됨 : ` + g.sel.map(s=>`${s.name} / ${s.code}`).join(", ") : "선택한 진단명이 없습니다";
   dxModal.querySelector(".dxclear").style.visibility = g.sel.length ? "visible" : "hidden";
   let h = "";
-  if(g.sel.length) h += `<div class="dxm-picked">선택한 진단명 : ${g.sel.map(s=>`<b>${escH(s.name)} / ${escH(s.code)}</b>`).join(", ")}</div>`;
-  if(g.status === "loading" || !g.status) h += `<div class="dxnote">⏳ 심평원 자료에서 약별 진단 예시를 불러오는 중입니다. 처음 보는 약은 30초~1분 걸릴 수 있어요.</div>`;
-  else if(g.status === "fail") h += `<div class="dxnote">불러오지 못했습니다. <button type="button" class="dxretry">다시 불러오기</button></div>`;
+  if(g.status === "loading" || !g.status) h = `<div class="dxnote">⏳ 심평원 자료에서 약별 진단 예시를 불러오는 중입니다. 처음 보는 약은 30초~1분 걸릴 수 있어요.</div>`;
+  else if(g.status === "fail") h = `<div class="dxnote">불러오지 못했습니다. <button type="button" class="dxretry">다시 불러오기</button></div>`;
   else {
-    // ⭐ 공통 진단코드: 같이 받은 약 2개 이상에 함께 나오는 진단은 실제 진단일 가능성이 높아서 맨 위에 모아 보여준다
-    const withDx = (g.items||[]).filter(it=> it.dx && it.dx.length);
-    if(withDx.length >= 2){
-      const agg = new Map();
-      withDx.forEach(it=> it.dx.forEach(d=>{
-        const o = agg.get(d.code) || { code: d.code, name: d.name, drugs: [], score: 0 };
-        if(!o.drugs.includes(it.label)) o.drugs.push(it.label);
-        o.score += d.share || 0;
-        agg.set(d.code, o);
-      }));
-      const common = Array.from(agg.values()).filter(o=> o.drugs.length >= 2)
-        .sort((a,b)=> b.drugs.length - a.drugs.length || b.score - a.score);
-      h += `<section class="dxm-common"><h4>⭐ 공통 진단코드 <span>같이 받은 약 ${withDx.length}개 중 2개 이상에 함께 나오는 진단</span></h4>`;
-      if(!common.length) h += `<div class="dxnote small">약끼리 겹치는 진단코드가 없습니다</div>`;
-      common.forEach(o=>{
-        const on = g.sel.some(s=>s.code===o.code && s.name===o.name);
-        h += `<div class="dxitem${on?" on":""}" data-code="${escH(o.code)}" data-name="${escH(o.name)}"><i>${on?"☑":"☐"}</i><b>${escH(o.code)}</b><span>${escH(o.name)}<small>${o.drugs.map(escH).join(" · ")}</small></span><em class="cnt">약 ${o.drugs.length}개 공통</em></div>`;
-      });
-      h += `</section>`;
-    }
-    h += `<div class="dxm-grid">`;
-    (g.items||[]).forEach(it=>{
-      h += `<section class="dxm-drug"><h4>💊 ${escH(it.label)}</h4>`;
-      if(!it.dx.length) h += `<div class="dxnote small">진단 예시 자료가 없습니다</div>`;
-      it.dx.forEach(d=>{
-        const on = g.sel.some(s=>s.code===d.code && s.name===d.name);
-        const pct = d.share ? `<em>${Math.round(d.share*100)}%</em>` : "";
-        h += `<div class="dxitem${on?" on":""}" data-code="${escH(d.code)}" data-name="${escH(d.name)}"><i>${on?"☑":"☐"}</i><b>${escH(d.code)}</b><span>${escH(d.name)}</span>${pct}</div>`;
-      });
-      h += `</section>`;
-    });
-    h += `</div>`;
+    const q = (dxModal.querySelector(".dxm-search").value || "").trim().toLowerCase().replace(/\s+/g, "");
+    let list = mergedDx(g);
+    if(q) list = list.filter(o=> (o.code + o.name).toLowerCase().replace(/\s+/g, "").includes(q));
+    if(!list.length) h = `<div class="dxnote">${q ? "찾는 진단코드가 없습니다" : "진단 예시 자료가 없습니다"}</div>`;
+    else h = `<div class="dxm-cards">` + list.map(o=>{
+      const on = g.sel.some(s=>s.code===o.code);
+      return `<div class="dxcard${on?" on":""}" data-code="${escH(o.code)}" data-name="${escH(o.name)}">${on?'<i class="dxchk">✓</i>':""}<div class="c">${escH(o.code)}</div><div class="n">${escH(o.name)}</div><div class="d">${o.drugs.map(escH).join(", ")}</div></div>`;
+    }).join("") + `</div>`;
   }
   dxPop.innerHTML = h;
 }
 function showDxPop(btn){
-  const gi = +btn.dataset.g; ensureDxModal(); fillDxPop(gi);
+  const gi = +btn.dataset.g; ensureDxModal();
+  dxModal.querySelector(".dxm-search").value = "";
+  fillDxPop(gi);
   dxModal.style.display = "flex";
   document.documentElement.style.overflow = "hidden";
+  dxPop.scrollTop = 0;
 }
 function hideDxPop(){ if(dxModal){ dxModal.style.display = "none"; document.documentElement.style.overflow = ""; } }
 document.addEventListener("click", e=>{
@@ -2048,7 +2044,8 @@ async function buildMed3Texts(){
     const drugText = drugs.map(nm=> dayMap.get(nm) > 0 ? `${nm} ${dayMap.get(nm)}일` : nm);
     // 진단 예시를 찾을 약 (수액류 제외, 같은 약은 한 번)
     const dxDrugs = med3DxDrugs(g.recs);
-    MED3_GROUPS.push({ name: g.name, drugs: dxDrugs, status: dxDrugs.length ? "" : "empty", items: [], sel: [] });
+    MED3_GROUPS.push({ name: g.name, drugs: dxDrugs, status: dxDrugs.length ? "" : "empty", items: [], sel: [],
+      period: `${dates[0]} ~ ${dates[dates.length-1]}`, visits: dates.length, drugText: drugText.join(" / ") });
     const t = `📌[3개월 이내] ${g.name}\n-진단명 : ⟦DX:${gi}⟧` +
               `\n-기간 : ${dates[0]} ~ ${dates[dates.length-1]}\n-통원 : ${dates.length}일\n`;
     // 3개월 이내 건은 간편/표준체 모두 약제명까지 똑같이 적는다
