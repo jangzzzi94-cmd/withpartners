@@ -911,6 +911,52 @@ function processData(baseMatrix, detailMatrix, rxRecs){
   result = result.map(row=>{ const r=row.slice(); if(r.length>8) r.splice(8, Math.min(2, Math.max(0,r.length-8))); return r; });
   result = result.map(row=>{ const r=row.slice(0,11); while(r.length<11) r.push(null); return r; });
   result[0] = HEADERS_FIXED.slice();
+  // 약국 행의 진단코드가 "해당없음($)"이면 연관된 진단코드를 찾아 붙인다
+  //  1) 같은 날 병원에 간 기록이 있으면 그 병원의 진단코드 (병원이 여러 곳이면 처방조제 파일의 약 이름이 겹치는 병원,
+  //     그것도 없으면 이 약국이 예전에 받아준 진단코드와 같은 병원)
+  //  2) 같은 날 병원 기록이 없으면, 같은 약국에 간 다른 날의 진단코드 중 가장 많이 나온 것 (같으면 가까운 날짜)
+  {
+    const isPharm = row=>{ const c = row && row[2]!=null ? String(row[2]).replace(/\s+/g,"") : ""; return c.includes("약국"); };
+    const codeOf = row=> String(row && row[5] || "").trim();
+    const noCode = row=>{ const c = codeOf(row); return !c || c === "$" || /해당없음/.test(c) || /해당없음/.test(String(row[6]||"")); };
+    const rows = result.slice(1).filter(Boolean);
+    const pharmCodeCount = new Map();   // 약국 -> Map(코드 -> {n, dates[], name})
+    rows.forEach(row=>{
+      if(!isPharm(row) || noCode(row)) return;
+      const pk = normInst(row[2]); if(!pharmCodeCount.has(pk)) pharmCodeCount.set(pk, new Map());
+      const m = pharmCodeCount.get(pk), c = codeOf(row);
+      if(!m.has(c)) m.set(c, { n:0, dates:[], name: row[6] });
+      const o = m.get(c); o.n++; o.dates.push(normalizeDateKey(row[1]));
+    });
+    const rxNames = (dk, inst)=> new Set((rxRecs||[]).filter(rec=> rec.date === dk && instMatch(normInst(rec.place), inst)).map(rec=> rxShortName(rec.drug)).filter(Boolean));
+    const dayDiff = (a, b)=> Math.abs((toDateObj(a)||0) - (toDateObj(b)||0)) / 86400000;
+    rows.forEach(row=>{
+      if(!isPharm(row) || !noCode(row)) return;
+      const dk = normalizeDateKey(row[1]), pk = normInst(row[2]);
+      let pick = null;
+      const hosp = rows.filter(r=> !isPharm(r) && !noCode(r) && normalizeDateKey(r[1]) === dk);
+      if(hosp.length === 1) pick = { code: hosp[0][5], name: hosp[0][6] };
+      else if(hosp.length > 1){
+        const mine = rxNames(dk, pk);
+        let best = null, bestScore = 0;
+        if(mine.size) hosp.forEach(h=>{ const hs = rxNames(dk, normInst(h[2])); let sc = 0; hs.forEach(x=>{ if(mine.has(x)) sc++; }); if(sc > bestScore){ bestScore = sc; best = h; } });
+        if(!best){ const pc = pharmCodeCount.get(pk); if(pc) best = hosp.find(h=> pc.has(codeOf(h))) || null; }
+        best = best || hosp[0];
+        pick = { code: best[5], name: best[6] };
+      } else {
+        const pc = pharmCodeCount.get(pk);
+        if(pc && pc.size){
+          let best = null;
+          pc.forEach((o, c)=>{
+            const near = Math.min(...o.dates.map(d=> dayDiff(d, dk)));
+            if(!best || o.n > best.n || (o.n === best.n && near < best.near)) best = { code: c, name: o.name, n: o.n, near };
+          });
+          if(best) pick = { code: best.code, name: best.name };
+        }
+      }
+      if(pick){ row[5] = pick.code; row[6] = pick.name; }
+    });
+  }
   // 처방조제(약제명) 매칭용: 약국 행을 지우기 전에, 상병코드별 "날짜 + 병원/약국" 방문 목록을 모아둔다
   // (기본진료정보에는 약국 조제도 같은 상병코드로 찍혀 있어서, 날짜와 병원/약국 이름으로 처방 파일과 맞출 수 있다)
   const rxVisitsByCode = new Map();
