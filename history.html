@@ -1883,7 +1883,8 @@ async function buildMed3Texts(){
   groups.forEach((g, gi)=>{
     const dates = Array.from(new Set(g.recs.map(r=>r.date))).sort();
     const drugs = [];
-    g.recs.forEach(r=>{ const nm = rxShortName(r.drug); if(nm && !RX_EXCLUDE_RE.test(nm) && !drugs.includes(nm)) drugs.push(nm); });
+    // 3개월 이내 건은 주사·수액 등도 거르지 않고 나온 약을 전부 적는다
+    g.recs.forEach(r=>{ const nm = rxShortName(r.drug); if(nm && !drugs.includes(nm)) drugs.push(nm); });
     // 진단 예시를 찾을 약 (수액류 제외, 같은 약은 한 번)
     const dxDrugs = [], seen = new Set();
     g.recs.forEach(r=>{
