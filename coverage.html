@@ -1268,7 +1268,7 @@ const logBox = document.getElementById("log");
 // 다운로드 버튼 글자를 상황에 맞게 한 곳에서 정리한다.
 //  - 관리자/골드 : "전체 다운로드"
 //  - 이미 결제했던 파일을 이어서 작업 중 : "전체 다운로드 기존파일 차감없음"
-//  - 새 작업 : "전체 다운로드 3크레딧 차감"
+//  - 새 작업 : "전체 다운로드 3포인트 차감"
 function updateDlBtnLabel(){
   if(dlBtn && dlBtn.dataset.busy !== "1"){
     if(freeUnlimited){
@@ -1278,7 +1278,7 @@ function updateDlBtnLabel(){
     } else if(coverageCost <= 0){
       dlBtn.textContent = "보장분석표 다운로드 (무료)";
     } else {
-      dlBtn.textContent = "보장분석표 다운로드 " + coverageCost.toLocaleString() + "크레딧 차감";
+      dlBtn.textContent = "보장분석표 다운로드 " + coverageCost.toLocaleString() + "포인트 차감";
     }
   }
   updateCreditNotice();
@@ -1291,16 +1291,16 @@ function updateCreditNotice(){
   box.style.display = "flex";
   if(freeUnlimited){
     box.className = "credit-notice free";
-    box.innerHTML = '<span>✅</span><span><b>관리자·골드 회원은 크레딧이 차감되지 않습니다.</b> 자유롭게 내려받으실 수 있습니다.</span>';
+    box.innerHTML = '<span>✅</span><span><b>관리자·골드 회원은 포인트가 차감되지 않습니다.</b> 자유롭게 내려받으실 수 있습니다.</span>';
   } else if(currentJobId){
     box.className = "credit-notice free";
     box.innerHTML = '<span>✅</span><span><b>기존에 올렸던 내용이라 차감 없이 진행합니다.</b> 수정 후 몇 번을 내려받아도 추가 차감이 없습니다.</span>';
   } else if(coverageCost <= 0){
     box.className = "credit-notice free";
-    box.innerHTML = '<span>🎁</span><span><b>지금은 무료 배포 기간이라 크레딧이 차감되지 않습니다.</b></span>';
+    box.innerHTML = '<span>🎁</span><span><b>지금은 무료 배포 기간이라 포인트가 차감되지 않습니다.</b></span>';
   } else {
     box.className = "credit-notice";
-    box.innerHTML = '<span>💳</span><span>이 기능은 <b>전체 다운로드 시 ' + coverageCost.toLocaleString() + '크레딧이 차감됩니다</b>. 업로드와 편집은 무료이며, 엑셀을 실제로 저장할 때만 차감됩니다.</span>';
+    box.innerHTML = '<span>💳</span><span>이 기능은 <b>전체 다운로드 시 ' + coverageCost.toLocaleString() + '포인트가 차감됩니다</b>. 업로드와 편집은 무료이며, 엑셀을 실제로 저장할 때만 차감됩니다.</span>';
   }
 }
 
@@ -1318,16 +1318,16 @@ function openCreditConfirm(onYes){
         : (currentJobId
             ? '<span class="nofee">기존에 올렸던 내용이라 차감 없이 진행합니다.</span>'
             : '<span class="nofee">무료 배포 기간이라 차감 없이 진행합니다.</span>'))
-    : '이 파일을 내려받으면 <span class="amt">' + n.toLocaleString() + '크레딧</span>이 차감됩니다.';
+    : '이 파일을 내려받으면 <span class="amt">' + n.toLocaleString() + '포인트</span>이 차감됩니다.';
 
   const calc = document.getElementById("creditConfirmCalc");
   calc.className = "credit-modal-calc" + (free ? " free" : "");
   if(bal === null){
-    calc.textContent = free ? "보유 크레딧은 그대로 유지됩니다." : "차감 후 남은 크레딧은 오른쪽 위에서 확인하실 수 있습니다.";
+    calc.textContent = free ? "보유 포인트는 그대로 유지됩니다." : "차감 후 남은 포인트는 오른쪽 위에서 확인하실 수 있습니다.";
   } else if(free){
-    calc.innerHTML = "보유 <b>" + bal.toLocaleString() + "크레딧</b> → 다운로드 후에도 <b>" + bal.toLocaleString() + "크레딧</b>";
+    calc.innerHTML = "보유 <b>" + bal.toLocaleString() + "포인트</b> → 다운로드 후에도 <b>" + bal.toLocaleString() + "포인트</b>";
   } else {
-    calc.innerHTML = "보유 <b>" + bal.toLocaleString() + "크레딧</b> → 차감 후 <b>" + Math.max(0, bal - n).toLocaleString() + "크레딧</b>";
+    calc.innerHTML = "보유 <b>" + bal.toLocaleString() + "포인트</b> → 차감 후 <b>" + Math.max(0, bal - n).toLocaleString() + "포인트</b>";
   }
 
   function close(){
@@ -1603,10 +1603,10 @@ async function loadResumeFile(file){
       ? `보장분석표(전) ${lastResult.columns.length}건` + (afterRaw.length ? `, (후) ${afterRaw.length}건` : "") + ", 유지 표시 포함"
       : `보장분석표(전)은 비어 있어 (후) ${afterRaw.length}건만 불러옴`;
     resumeStatus.textContent = freeUnlimited
-      ? `불러왔습니다 (${loadedCountText}). 관리자/골드 회원은 다운로드 시 크레딧이 차감되지 않으니 걱정 없이 이어서 받으실 수 있습니다.`
+      ? `불러왔습니다 (${loadedCountText}). 관리자/골드 회원은 다운로드 시 포인트가 차감되지 않으니 걱정 없이 이어서 받으실 수 있습니다.`
       : resumedFree
-        ? `불러왔습니다 (${loadedCountText}). 내가 결제했던 작업으로 확인되어, 다음 다운로드는 크레딧 차감 없이 받을 수 있습니다.`
-        : `불러왔습니다 (${loadedCountText}). 다만 이 파일이 결제했던 작업인지 확인되지 않아, 다음 다운로드는 새 작업으로 처리되어 크레딧이 차감됩니다.`;
+        ? `불러왔습니다 (${loadedCountText}). 내가 결제했던 작업으로 확인되어, 다음 다운로드는 포인트 차감 없이 받을 수 있습니다.`
+        : `불러왔습니다 (${loadedCountText}). 다만 이 파일이 결제했던 작업인지 확인되지 않아, 다음 다운로드는 새 작업으로 처리되어 포인트가 차감됩니다.`;
   }catch(err){
     console.error(err);
     resumeStatus.className = "status err";
@@ -2428,9 +2428,9 @@ dlBtn.addEventListener("click", async ()=>{
   }
   dlBtn.dataset.confirmed = "0";
 
-  // 크레딧은 "파일이 실제로 저장됐을 때"만 차감되어야 한다.
+  // 포인트는 "파일이 실제로 저장됐을 때"만 차감되어야 한다.
   // 그래서 엑셀을 만들기 전에 먼저 저장 위치를 물어보고, 사용자가 저장창에서
-  // 취소하면 파일도 만들지 않고 크레딧도 건드리지 않는다.
+  // 취소하면 파일도 만들지 않고 포인트도 건드리지 않는다.
   // (저장창은 사용자가 버튼을 누른 직후에만 열 수 있으므로 다른 await보다 먼저 호출한다.)
   const dlName = String(lastResult.customerName || lastResult.baseName || "").trim();
   const dlFileName = (dlName ? dlName + " " : "") + "보장분석표.xlsx";
@@ -2530,7 +2530,7 @@ dlBtn.addEventListener("click", async ()=>{
         if(!newJobId){
           // 무료 배포 기간(차감 0)에는 서버가 작업 발급을 거절하더라도 다운로드는 그대로 진행한다
           if(coverageCost > 0){
-            alert("크레딧 차감에 실패했습니다. 크레딧이 부족하거나 승인 상태를 확인해주세요. (엑셀은 생성되지 않았습니다)");
+            alert("포인트 차감에 실패했습니다. 포인트가 부족하거나 승인 상태를 확인해주세요. (엑셀은 생성되지 않았습니다)");
             return;
           }
         } else {
@@ -2679,7 +2679,7 @@ let currentProfile = null; // 로그인한 회원의 profiles row (표지 이미
 let plans = []; // [{id, plan_name, insurer, items:{...}}, ...] 마지막 열은 항상 id가 없는 빈 신규 작성용 열
 const planSaveTimers = {};
 let freeUnlimited = false; // 관리자/골드 회원은 엑셀 다운로드 포인트 차감 없이 무제한 이용
-let coverageCost = 3; // 엑셀 다운로드 1회당 차감 크레딧. 관리자가 admin.html에서 수정 가능(로그인 시 최신값으로 갱신됨)
+let coverageCost = 3; // 엑셀 다운로드 1회당 차감 포인트. 관리자가 admin.html에서 수정 가능(로그인 시 최신값으로 갱신됨)
 
 function blankPlan(){
   return { id:null, plan_name:"", insurer:"", duration:"", term:"", premium:"", holder:"", items:{} };
@@ -4020,7 +4020,7 @@ const IMAGE_SHEETS = [
   { key:"diff",    title:"보장차이",       sheet:"3-1. 보장차이" },
 ];
 
-// 엑셀 다운로드와 똑같은 방법으로 서식에 값을 채운다 (크레딧 차감도, 파일 저장도 하지 않는다)
+// 엑셀 다운로드와 똑같은 방법으로 서식에 값을 채운다 (포인트 차감도, 파일 저장도 하지 않는다)
 async function buildWorkbookForImages(){
   if(!lastResult) throw new Error("먼저 보장분석표(전)에 내용을 채워주세요.");
   const res = await fetch("assets/coverage_template.b64.txt");
@@ -4347,7 +4347,7 @@ document.querySelectorAll(".sheettab").forEach(btn=>{
   currentProfile = myProfile;
   freeUnlimited = !!myProfile && (myProfile.role === 'admin' || myProfile.role === 'gold');
   if(!freeUnlimited){
-    const costs = await getPointCosts(); // 관리자가 admin.html에서 수정한 최신 차감 크레딧을 읽어온다
+    const costs = await getPointCosts(); // 관리자가 admin.html에서 수정한 최신 차감 포인트를 읽어온다
     coverageCost = costs.coverage;
   }
   updateDlBtnLabel();
@@ -5108,9 +5108,9 @@ button.mdanger:disabled{ opacity:.5; cursor:default; }
   }
 })();
 </script>
-<!-- ===== 보유 크레딧 배지 + 차감 안내 공통 ===== -->
+<!-- ===== 보유 포인트 배지 + 차감 안내 공통 ===== -->
 <style>
-/* ---- 상단 바 오른쪽 "보유 크레딧" 배지 ---- */
+/* ---- 상단 바 오른쪽 "보유 포인트" 배지 ---- */
 .navbar nav a.credit-badge{
   display:inline-block;margin-left:0;margin-right:4px;padding:5px 12px;
   background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);
@@ -5119,7 +5119,7 @@ button.mdanger:disabled{ opacity:.5; cursor:default; }
 .navbar nav a.credit-badge:hover{background:rgba(255,255,255,.2);color:#fff;}
 .navbar nav a.credit-badge b{color:#ffd591;font-weight:800;margin-left:2px;}
 
-/* ---- 크레딧 차감 안내 줄 ---- */
+/* ---- 포인트 차감 안내 줄 ---- */
 .credit-notice{
   display:flex;align-items:center;gap:8px;flex-wrap:wrap;
   margin:0 0 18px;padding:12px 15px;border-radius:11px;
@@ -5149,10 +5149,10 @@ button.mdanger:disabled{ opacity:.5; cursor:default; }
 </style>
 <script>
 /* =============================================================================
-   공통 "보유 크레딧" 배지
-   - 모든 페이지 오른쪽 위(상단 바)에 지금 남은 크레딧을 보여준다.
+   공통 "보유 포인트" 배지
+   - 모든 페이지 오른쪽 위(상단 바)에 지금 남은 포인트를 보여준다.
    - 관리자/골드 회원은 숫자 대신 "무제한"으로 표시한다.
-   - 크레딧을 쓰고 난 뒤에는 window.refreshCreditBadge() 를 부르면 다시 읽어온다.
+   - 포인트를 쓰고 난 뒤에는 window.refreshCreditBadge() 를 부르면 다시 읽어온다.
    - 상단 바(.navbar nav)만 있으면 어느 페이지에나 그대로 붙여 쓸 수 있다.
    ========================================================================== */
 (function(){
@@ -5167,8 +5167,8 @@ button.mdanger:disabled{ opacity:.5; cursor:default; }
     el.id = "wpCreditBadge";
     el.className = "credit-badge";
     el.href = "charge.html";
-    el.title = "크레딧 충전하기";
-    el.innerHTML = '<span class="cb-label">보유 크레딧</span><b>...</b>';
+    el.title = "포인트 충전하기";
+    el.innerHTML = '<span class="cb-label">보유 포인트</span><b>...</b>';
     nav.insertBefore(el, nav.firstChild);
     return el;
   }
@@ -5176,7 +5176,7 @@ button.mdanger:disabled{ opacity:.5; cursor:default; }
   function paint(){
     var el = ensureBadge();
     if(!el || lastValue === null) return;
-    el.innerHTML = '<span class="cb-label">보유 크레딧</span><b>' + lastValue + '</b>';
+    el.innerHTML = '<span class="cb-label">보유 포인트</span><b>' + lastValue + '</b>';
   }
 
   async function refresh(){
@@ -5190,13 +5190,13 @@ button.mdanger:disabled{ opacity:.5; cursor:default; }
         : Number(p.points || 0).toLocaleString();
       paint();
     }catch(e){
-      console.warn("보유 크레딧을 읽지 못했습니다:", e);
+      console.warn("보유 포인트를 읽지 못했습니다:", e);
     }
   }
 
   // 다른 페이지에서 차감 직후 숫자를 갱신할 때 쓴다
   window.refreshCreditBadge = refresh;
-  // 차감 안내창에서 "차감 후 남는 크레딧"을 계산할 때 쓴다 (숫자가 아니면 null)
+  // 차감 안내창에서 "차감 후 남는 포인트"를 계산할 때 쓴다 (숫자가 아니면 null)
   window.getCreditBalance = function(){
     var n = (lastValue === null || lastValue === "무제한") ? null : Number(String(lastValue).replace(/,/g, ""));
     return (n === null || isNaN(n)) ? null : n;

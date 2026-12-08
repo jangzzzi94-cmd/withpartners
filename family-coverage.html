@@ -478,20 +478,20 @@ const SHEET_KEYWORD = '보장차이';
    requireLogin()이 자동으로 login.html로 이동시키므로 이 페이지에 별도의
    로그인 폼은 필요 없다. 관리자/골드 회원은 무제한 무료, 그 외 회원은
    "PDF로 저장"을 누를 때 point_costs 테이블의 family_coverage 값만큼 차감된다
-   (관리자가 admin.html에서 수정 가능, 기본값 1크레딧).
+   (관리자가 admin.html에서 수정 가능, 기본값 1포인트).
    ========================================================================= */
 let freeUnlimited = false;
-let familyCoverageCost = 1; // 1회 PDF 저장당 차감 크레딧. 관리자가 admin.html에서 수정 가능(로그인 시 최신값으로 갱신됨)
+let familyCoverageCost = 1; // 1회 PDF 저장당 차감 포인트. 관리자가 admin.html에서 수정 가능(로그인 시 최신값으로 갱신됨)
 (async ()=>{
   const session = await requireLogin(); // 세션 없으면 여기서 login.html로 리다이렉트되고 아래 코드는 실행되지 않음
   if(!session) return;
   const myProfile = await getMyProfile();
   freeUnlimited = !!myProfile && (myProfile.role === 'admin' || myProfile.role === 'gold');
   if(!freeUnlimited){
-    const costs = await getPointCosts(); // 관리자가 admin.html에서 수정한 최신 차감 크레딧을 읽어온다
+    const costs = await getPointCosts(); // 관리자가 admin.html에서 수정한 최신 차감 포인트를 읽어온다
     familyCoverageCost = costs.family_coverage;
   }
-  renderHero();   // 최신 차감 크레딧이 버튼 글자에 바로 반영되도록 다시 그린다
+  renderHero();   // 최신 차감 포인트가 버튼 글자에 바로 반영되도록 다시 그린다
   renderResults();
 })();
 document.getElementById("logoutLink").addEventListener("click", async (e)=>{
@@ -825,13 +825,13 @@ function renderResults(){
     <div class="print-page">${printHeaderHTML()}${renderDetailTable(valid)}</div>
     <div id="creditNotice" class="credit-notice${freeUnlimited ? " free" : ""}" style="margin-top:22px;">
       ${freeUnlimited
-        ? '<span>✅</span><span><b>관리자·골드 회원은 크레딧이 차감되지 않습니다.</b></span>'
+        ? '<span>✅</span><span><b>관리자·골드 회원은 포인트가 차감되지 않습니다.</b></span>'
         : (familyCoverageCost <= 0
-            ? '<span>🎁</span><span><b>지금은 무료 배포 기간이라 크레딧이 차감되지 않습니다.</b></span>'
-            : '<span>💳</span><span>이 기능은 <b>PDF로 저장 시 ' + familyCoverageCost.toLocaleString() + '크레딧이 차감됩니다</b>. 업로드와 화면 확인은 무료입니다.</span>')}
+            ? '<span>🎁</span><span><b>지금은 무료 배포 기간이라 포인트가 차감되지 않습니다.</b></span>'
+            : '<span>💳</span><span>이 기능은 <b>PDF로 저장 시 ' + familyCoverageCost.toLocaleString() + '포인트가 차감됩니다</b>. 업로드와 화면 확인은 무료입니다.</span>')}
     </div>
     <div class="actions-row">
-      <button class="btn btn-outline" onclick="downloadPDF()">⬇ PDF로 저장${(freeUnlimited || familyCoverageCost <= 0) ? "" : " " + familyCoverageCost.toLocaleString() + "크레딧 차감"}</button>
+      <button class="btn btn-outline" onclick="downloadPDF()">⬇ PDF로 저장${(freeUnlimited || familyCoverageCost <= 0) ? "" : " " + familyCoverageCost.toLocaleString() + "포인트 차감"}</button>
     </div>
     <div class="pdf-hint" style="font-size:11.5px;color:var(--muted);margin-top:8px;line-height:1.7;">
       ※ PDF로 저장을 누르면 인쇄창이 열립니다. 대상을 &quot;PDF로 저장&quot;으로 선택해주세요. (Chrome/Edge 기준 파일명에 고객명이 자동으로 채워집니다)<br>
@@ -1044,14 +1044,14 @@ async function downloadPDF(){
   const valid = validPeople();
   const first = valid[0] || people.find(p=>!p.error);
 
-  // 관리자/골드 회원이 아니면 PDF로 저장 1회당 크레딧을 차감한다(차감액은 DB point_costs
+  // 관리자/골드 회원이 아니면 PDF로 저장 1회당 포인트를 차감한다(차감액은 DB point_costs
   // 테이블 값이며 관리자가 admin.html에서 수정할 수 있다). window.print()는 인쇄창을 여는
   // 것일 뿐 사용자가 취소할 수도 있어서, 미리 차감 사실을 안내하고 동의를 받은 뒤에 차감한다.
   if(!freeUnlimited && familyCoverageCost > 0){
-    if(!confirm(familyCoverageCost.toLocaleString() + "크레딧이 차감됩니다. 계속하시겠습니까?")) return;
+    if(!confirm(familyCoverageCost.toLocaleString() + "포인트가 차감됩니다. 계속하시겠습니까?")) return;
     const ok = await spendPoints('family_coverage');
     if(!ok){
-      alert("크레딧 차감에 실패했습니다. 크레딧이 부족하거나 승인 상태를 확인해주세요. (PDF는 저장되지 않았습니다)");
+      alert("포인트 차감에 실패했습니다. 포인트가 부족하거나 승인 상태를 확인해주세요. (PDF는 저장되지 않았습니다)");
       return;
     }
   }
@@ -1084,9 +1084,9 @@ dropzone.addEventListener('drop', e=>{
 
 renderHero();
 </script>
-<!-- ===== 보유 크레딧 배지 + 차감 안내 공통 ===== -->
+<!-- ===== 보유 포인트 배지 + 차감 안내 공통 ===== -->
 <style>
-/* ---- 상단 바 오른쪽 "보유 크레딧" 배지 ---- */
+/* ---- 상단 바 오른쪽 "보유 포인트" 배지 ---- */
 .navbar nav a.credit-badge{
   display:inline-block;margin-left:0;margin-right:4px;padding:5px 12px;
   background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);
@@ -1095,7 +1095,7 @@ renderHero();
 .navbar nav a.credit-badge:hover{background:rgba(255,255,255,.2);color:#fff;}
 .navbar nav a.credit-badge b{color:#ffd591;font-weight:800;margin-left:2px;}
 
-/* ---- 크레딧 차감 안내 줄 ---- */
+/* ---- 포인트 차감 안내 줄 ---- */
 .credit-notice{
   display:flex;align-items:center;gap:8px;flex-wrap:wrap;
   margin:0 0 18px;padding:12px 15px;border-radius:11px;
@@ -1125,10 +1125,10 @@ renderHero();
 </style>
 <script>
 /* =============================================================================
-   공통 "보유 크레딧" 배지
-   - 모든 페이지 오른쪽 위(상단 바)에 지금 남은 크레딧을 보여준다.
+   공통 "보유 포인트" 배지
+   - 모든 페이지 오른쪽 위(상단 바)에 지금 남은 포인트를 보여준다.
    - 관리자/골드 회원은 숫자 대신 "무제한"으로 표시한다.
-   - 크레딧을 쓰고 난 뒤에는 window.refreshCreditBadge() 를 부르면 다시 읽어온다.
+   - 포인트를 쓰고 난 뒤에는 window.refreshCreditBadge() 를 부르면 다시 읽어온다.
    - 상단 바(.navbar nav)만 있으면 어느 페이지에나 그대로 붙여 쓸 수 있다.
    ========================================================================== */
 (function(){
@@ -1143,8 +1143,8 @@ renderHero();
     el.id = "wpCreditBadge";
     el.className = "credit-badge";
     el.href = "charge.html";
-    el.title = "크레딧 충전하기";
-    el.innerHTML = '<span class="cb-label">보유 크레딧</span><b>...</b>';
+    el.title = "포인트 충전하기";
+    el.innerHTML = '<span class="cb-label">보유 포인트</span><b>...</b>';
     nav.insertBefore(el, nav.firstChild);
     return el;
   }
@@ -1152,7 +1152,7 @@ renderHero();
   function paint(){
     var el = ensureBadge();
     if(!el || lastValue === null) return;
-    el.innerHTML = '<span class="cb-label">보유 크레딧</span><b>' + lastValue + '</b>';
+    el.innerHTML = '<span class="cb-label">보유 포인트</span><b>' + lastValue + '</b>';
   }
 
   async function refresh(){
@@ -1166,13 +1166,13 @@ renderHero();
         : Number(p.points || 0).toLocaleString();
       paint();
     }catch(e){
-      console.warn("보유 크레딧을 읽지 못했습니다:", e);
+      console.warn("보유 포인트를 읽지 못했습니다:", e);
     }
   }
 
   // 다른 페이지에서 차감 직후 숫자를 갱신할 때 쓴다
   window.refreshCreditBadge = refresh;
-  // 차감 안내창에서 "차감 후 남는 크레딧"을 계산할 때 쓴다 (숫자가 아니면 null)
+  // 차감 안내창에서 "차감 후 남는 포인트"를 계산할 때 쓴다 (숫자가 아니면 null)
   window.getCreditBalance = function(){
     var n = (lastValue === null || lastValue === "무제한") ? null : Number(String(lastValue).replace(/,/g, ""));
     return (n === null || isNaN(n)) ? null : n;

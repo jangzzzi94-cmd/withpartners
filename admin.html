@@ -15,11 +15,11 @@
 
 <div class="dash-wrap">
 <h1>회원 관리</h1>
-<p class="sub">회원 등급과 크레딧을 변경하고, 이용방법·표지 스타일·크레딧 단가를 관리할 수 있습니다.</p>
+<p class="sub">회원 등급과 포인트를 변경하고, 이용방법·표지 스타일·포인트 단가를 관리할 수 있습니다.</p>
 
 <div class="auth-card" style="max-width:100%;margin-bottom:20px;">
-<h2 style="font-size:16px;margin:0 0 6px;color:var(--navy-950);">기능별 크레딧 차감 설정</h2>
-<p class="sub" style="margin:0 0 16px;">회원이 병력정리/보장분석표/가족보장분석 기능을 1회 이용할 때 차감되는 크레딧입니다. (관리자는 항상 무료로 이용합니다)</p>
+<h2 style="font-size:16px;margin:0 0 6px;color:var(--navy-950);">기능별 포인트 차감 설정</h2>
+<p class="sub" style="margin:0 0 16px;">회원이 병력정리/보장분석표/가족보장분석 기능을 1회 이용할 때 차감되는 포인트입니다. (관리자는 항상 무료로 이용합니다)</p>
 <div id="pointCostRows">불러오는 중...</div>
 </div>
 
@@ -61,7 +61,7 @@
 <div class="auth-card admin-section-card" style="max-width:100%;">
 <div class="icon" style="font-size:24px;margin-bottom:10px;">💰</div>
 <h2 style="font-size:15px;margin:0 0 6px;color:var(--navy-950);">포인트 지급/사용 로그</h2>
-<p class="sub" style="margin:0 0 14px;font-size:12.5px;">관리자가 지급한 크레딧과 회원이 기능을 이용하며 차감된 내역입니다(최근 300건, 최신순).</p>
+<p class="sub" style="margin:0 0 14px;font-size:12.5px;">관리자가 지급한 포인트와 회원이 기능을 이용하며 차감된 내역입니다(최근 300건, 최신순).</p>
 <button type="button" class="btn-ghost" id="togglePointLogBtn">펼치기</button>
 <div id="pointLogSectionBody" style="display:none;margin-top:16px;">
 <table class="admin-table" id="pointLogTable">
@@ -116,7 +116,7 @@
 <div style="overflow-x:auto;">
 <table class="admin-table" id="memberTable" style="min-width:900px;">
 <thead>
-<tr><th>이름</th><th>생년월일</th><th>이메일</th><th>닉네임</th><th>등급/크레딧</th><th>가입일</th><th>상태</th><th>작업</th></tr>
+<tr><th>이름</th><th>생년월일</th><th>이메일</th><th>닉네임</th><th>등급/포인트</th><th>가입일</th><th>상태</th><th>작업</th></tr>
 </thead>
 <tbody id="memberRows"><tr><td colspan="8">불러오는 중...</td></tr></tbody>
 </table>
@@ -348,7 +348,7 @@ document.getElementById("styleSaveBtn").addEventListener("click", async function
   msg.textContent = wasEditing ? "스타일이 수정되었습니다." : "스타일이 추가되었습니다.";
 });
 
-/* ============================ 기능별 크레딧 단가 ============================ */
+/* ============================ 기능별 포인트 단가 ============================ */
 var pointCostFeatureLabels = { history: "병력정리", coverage: "보장분석표", family_coverage: "가족보장분석" };
 async function loadPointCosts(){
   const wrap = document.getElementById("pointCostRows");
@@ -368,7 +368,7 @@ async function loadPointCosts(){
     input.style.cssText = "width:120px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;font-size:14px;";
     line.appendChild(input);
     const unit = document.createElement("span");
-    unit.style.cssText = "color:var(--muted);font-size:13px;"; unit.textContent = "크레딧 (1회당)";
+    unit.style.cssText = "color:var(--muted);font-size:13px;"; unit.textContent = "포인트 (1회당)";
     line.appendChild(unit);
     const saveBtn = document.createElement("button");
     saveBtn.type="button"; saveBtn.className="btn-ghost"; saveBtn.textContent="저장";
@@ -522,7 +522,7 @@ function renderMembers(list){
       <td>${p.birth || '-'}</td>
       <td>${p.email || ''}</td>
       <td>${p.nickname || ''}</td>
-      <td>${p.role}${p.role !== 'admin' ? ' / ' + (p.points||0).toLocaleString() + '크레딧' : ''}</td>
+      <td>${p.role}${p.role !== 'admin' ? ' / ' + (p.points||0).toLocaleString() + '포인트' : ''}</td>
       <td>${fmtDate(p.created_at)}</td>
       <td>${p.suspended ? '정지됨' : '정상'}</td>
       <td></td>
@@ -547,7 +547,7 @@ function openProfileModal(p){
         <option value="admin" ${p.role==='admin'?'selected':''}>관리자</option>
       </select>
     </div>
-    <div class="field"><label>크레딧 증감 (양수: 지급 / 음수: 차감)</label><input type="number" id="pmDelta" placeholder="예: 1000 또는 -500"></div>
+    <div class="field"><label>포인트 증감 (양수: 지급 / 음수: 차감)</label><input type="number" id="pmDelta" placeholder="예: 1000 또는 -500"></div>
     <div class="field"><label><input type="checkbox" id="pmSuspended" ${p.suspended?'checked':''}> 계정 정지</label></div>
     <div style="display:flex;gap:10px;margin-top:12px;">
       <button type="button" class="btn-primary" id="pmSaveBtn">저장</button>
@@ -572,7 +572,7 @@ function openProfileModal(p){
 
     if(!isNaN(delta) && delta !== 0){
       const { error: ptErr } = await supabaseClient.rpc("admin_add_points", { p_user_id: p.id, p_amount: delta, p_note: delta>0?"관리자 지급":"관리자 차감" });
-      if(ptErr){ msg.className="msg err show"; msg.textContent="크레딧 처리 실패: " + ptErr.message; btn.disabled=false; return; }
+      if(ptErr){ msg.className="msg err show"; msg.textContent="포인트 처리 실패: " + ptErr.message; btn.disabled=false; return; }
     }
 
     if(suspended !== p.suspended){

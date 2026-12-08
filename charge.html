@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>크레딧 충전 | With Partner</title>
+<title>포인트 충전 | With Partner</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700&display=swap" rel="stylesheet">
@@ -36,8 +36,8 @@
 </div>
 
 <main>
-  <h1>크레딧 충전</h1>
-  <p class="sub">충전한 크레딧으로 병력정리(1크레딧), 보장분석표(3크레딧), 가족보장분석(1크레딧)을 이용할 수 있습니다. 크레딧은 With Partner 서비스 내에서만 사용 가능하며 현금화·양도는 불가합니다.</p>
+  <h1>포인트 충전</h1>
+  <p class="sub">충전한 포인트로 병력정리(1,000포인트), 보장분석표(3,000포인트), 가족보장분석(1,000포인트)을 이용할 수 있습니다. 포인트는 With Partner 서비스 내에서만 사용 가능하며 현금화·양도는 불가합니다.</p>
 
   <div class="packages" id="packages"></div>
 
@@ -55,14 +55,14 @@
     <b>구매 전 확인해 주세요</b>
     <ul>
       <li><b>상품 구분</b> · 무형의 디지털 상품(사이트 내 이용권)으로, 별도 배송이 없습니다.</li>
-      <li><b>서비스 제공 시점</b> · 결제 승인 <b>즉시</b> 회원 계정에 크레딧이 적립됩니다.</li>
-      <li><b>크레딧 유효기간</b> · 결제시점으로부터 <b>1년</b>이며, 기간이 지나면 소멸합니다.</li>
-      <li><b>사용 및 환불 기한</b> · 크레딧을 사용하거나 취소·환불할 수 있는 기한은 결제시점으로부터 <b>1년 이내</b>로 제한됩니다.</li>
-      <li><b>양도 불가</b> · 구매한 크레딧은 <b>회원 간 양도가 불가능</b>하며 현금으로 교환되지 않습니다.</li>
+      <li><b>서비스 제공 시점</b> · 결제 승인 <b>즉시</b> 회원 계정에 포인트가 적립됩니다.</li>
+      <li><b>포인트 유효기간</b> · 결제시점으로부터 <b>1년</b>이며, 기간이 지나면 소멸합니다.</li>
+      <li><b>사용 및 환불 기한</b> · 포인트를 사용하거나 취소·환불할 수 있는 기한은 결제시점으로부터 <b>1년 이내</b>로 제한됩니다.</li>
+      <li><b>양도 불가</b> · 구매한 포인트는 <b>회원 간 양도가 불가능</b>하며 현금으로 교환되지 않습니다.</li>
       <li><b>환불 수단</b> · 환불은 <b>결제가 되었던 수단으로만</b> 진행됩니다.</li>
       <li><b>결제 한도</b> · 1회 결제 가능한 최고 금액은 <b>100,000원</b>이며, 금액을 직접 입력할 수 없고 위 옵션 중에서 선택합니다.</li>
       <li><b>결제 방식</b> · 단건 결제이며, 정기결제(자동결제)는 운영하지 않습니다.</li>
-      <li><b>취소 및 환불</b> · 미사용 크레딧은 결제일로부터 7일 이내 전액 환불됩니다. 일부 사용 시 사용분을 제외한 잔액을 환불합니다. 자세한 내용은 <a href="/terms.html" target="_blank">이용약관</a> · <a href="/refund-policy.html" target="_blank">취소 및 환불 정책</a>을 확인해 주세요.</li>
+      <li><b>취소 및 환불</b> · 미사용 포인트는 결제일로부터 7일 이내 전액 환불됩니다. 일부 사용 시 사용분을 제외한 잔액을 환불합니다. 자세한 내용은 <a href="/terms.html" target="_blank">이용약관</a> · <a href="/refund-policy.html" target="_blank">취소 및 환불 정책</a>을 확인해 주세요.</li>
     </ul>
   </div>
   <div class="pay-widget-wrap">
@@ -107,14 +107,15 @@
     try{ await paymentWidgets.setAmount({ currency: "KRW", value: selected.price }); }catch(e){ console.error(e); }
   }
 
-  // 크레딧 패키지 — 1크레딧 ≈ 1,000원, 대용량 구매 시 10% 추가 지급
+  // 포인트 패키지 — 1포인트 = 1원 (1,000원 = 1,000포인트), 3만원 이상 구매 시 10% 추가 지급
+  // ※ 상품을 바꾸면 DB 트리거 check_pending_order_package 의 허용 목록도 같이 바꿔야 합니다.
   // ※ 충전업종 규정: 1회 결제 최고 금액은 100,000원을 넘을 수 없습니다.
   const MAX_CHARGE_AMOUNT = 100000;
   const PACKAGES = [
-    { credits: 5,  price: 5000,  bonus: null },
-    { credits: 10, price: 10000, bonus: null },
-    { credits: 33, price: 30000, bonus: "10% 추가 지급" },
-    { credits: 55, price: 50000, bonus: "10% 추가 지급" },
+    { credits: 5000,  price: 5000,  bonus: null },
+    { credits: 10000, price: 10000, bonus: null },
+    { credits: 33000, price: 30000, bonus: "10% 추가 지급" },
+    { credits: 55000, price: 50000, bonus: "10% 추가 지급" },
   ].filter(p => p.price <= MAX_CHARGE_AMOUNT);
 
   let selected = null;
@@ -124,7 +125,7 @@
     const wrap = document.getElementById("packages");
     wrap.innerHTML = PACKAGES.map((p, i) => `
       <button type="button" class="pkg" data-i="${i}" onclick="selectPackage(${i})">
-        <div class="pkg-credits">${p.credits.toLocaleString()} 크레딧</div>
+        <div class="pkg-credits">${p.credits.toLocaleString()} 포인트</div>
         <div class="pkg-price">${p.price.toLocaleString()}원</div>
         ${p.bonus ? `<div class="pkg-bonus">${p.bonus}</div>` : ""}
       </button>
@@ -175,7 +176,7 @@
       await paymentWidgets.setAmount({ currency: "KRW", value: selected.price });
       await paymentWidgets.requestPayment({
         orderId: orderId,
-        orderName: `크레딧 ${selected.credits.toLocaleString()} 충전`,
+        orderName: `포인트 ${selected.credits.toLocaleString()} 충전`,
         customerEmail: currentUser.email,
         successUrl: window.location.origin + "/charge-success.html",
         failUrl: window.location.origin + "/charge-fail.html",

@@ -97,7 +97,7 @@
 </div>
 <div class="danger-zone">
   <h3 style="margin:0 0 8px;font-size:14px;color:#a94136;">회원 탈퇴</h3>
-  <p class="sub" style="margin-bottom:12px;">탈퇴하면 보유 크레딧을 포함한 모든 정보가 삭제되며 되돌릴 수 없습니다.</p>
+  <p class="sub" style="margin-bottom:12px;">탈퇴하면 보유 포인트를 포함한 모든 정보가 삭제되며 되돌릴 수 없습니다.</p>
   <button type="button" class="btn-ghost" id="deleteAccountBtn" style="color:#a94136;border-color:#e0a89e;">회원 탈퇴</button>
 </div>
 </div>
@@ -121,7 +121,7 @@
     document.getElementById('profileInfo').innerHTML = `
       <div class="profile-item"><div class="lbl">이메일</div><div class="val">${myProfile.email||''}</div></div>
       <div class="profile-item"><div class="lbl">닉네임</div><div class="val">${myProfile.nickname||''}</div></div>
-      <div class="profile-item"><div class="lbl">보유 크레딧</div><div class="val">${(myProfile.points||0).toLocaleString()} 크레딧</div></div>
+      <div class="profile-item"><div class="lbl">보유 포인트</div><div class="val">${(myProfile.points||0).toLocaleString()} 포인트</div></div>
       <div class="profile-item"><div class="lbl">팩스번호</div><div class="val">${myProfile.fax||'-'}</div></div>
       <div class="profile-item"><div class="lbl">가입일</div><div class="val">${fmtDate(myProfile.created_at)}</div></div>
     `;
