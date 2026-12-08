@@ -64,7 +64,13 @@ table.preview td.meta-cell{background:#fff;}
 table.grid td.meta-cell{background:#fff;}
 table.preview td.meta-cell.kept-cell{background:#e8c547;}
 table.grid td.meta-cell.kept-cell{background:#e8c547;}
-table.grid td.limit-warn-cell{background:#fdecea;outline:2px solid #e74c3c;outline-offset:-2px;cursor:help;}
+table.grid td.limit-warn-cell{background:#fdecea;outline:2px solid #e74c3c;outline-offset:-2px;cursor:help;position:relative;}
+/* 빨간 경고 칸 오른쪽 위의 작은 느낌표 — 마우스를 올려보라는 표시 */
+table.grid td.limit-warn-cell::after{content:"!";position:absolute;top:1px;right:1px;z-index:3;
+  width:13px;height:13px;line-height:13px;border-radius:50%;background:#e74c3c;color:#fff;
+  font-size:9px;font-weight:800;text-align:center;pointer-events:none;box-shadow:0 0 0 1.5px #fff;}
+#limitSrcBox .lsb-notice{padding:9px 12px;background:#fff3f3;border-bottom:1px solid #f0bcbc;
+  color:#b42318;font-weight:800;font-size:12.5px;line-height:1.5;}
 /* 경고 칸에 마우스를 올렸을 때 뜨는 "보험사 원본 한도표" 창 */
 /* 당타사한도 안내문구 + 당타사한도표 탭 */
 .limit-note-strong{margin:10px 0 2px;padding:11px 14px;border-radius:10px;background:#fff3f3;border:1px solid #f0bcbc;
@@ -339,7 +345,6 @@ table.summary-table thead td{font-weight:700;background:#f2f4f8;color:var(--ink-
         <button type="button" class="secondary" data-sheetimg="after">🖼 이미지 저장</button>
       </div>
     </div>
-    <div id="limitWarnNotice" class="limit-note-strong" style="display:none;margin:0 0 12px;">직업/나이/병력에 따라서 한도가 달라져 최소한도로 적용시켜놨습니다. 한도표 참고하시고 설계해주세요</div>
     <div class="scrollwrap"><table class="grid" id="afterTable"></table></div>
   </div>
 </div>
@@ -445,7 +450,6 @@ table.summary-table thead td{font-weight:700;background:#f2f4f8;color:var(--ink-
         <button type="button" class="secondary" id="limitsReloadBtn" style="font-size:12px;padding:7px 12px;">↻ 새로고침</button>
       </div>
     </div>
-    <div class="limit-note-strong">직업/나이/병력에 따라서 한도가 달라져 최소한도로 적용시켜놨습니다. 한도표 참고하시고 설계해주세요</div>
     <div class="sub" style="margin:10px 0 10px;">보험사를 고르면 등록된 담보별 당타사한도와 원본 한도표를 바로 볼 수 있습니다. 금액 단위는 <b>만원</b>입니다.</div>
     <div class="limit-ins-tabs" id="limitInsTabs"></div>
     <div id="limitsSrcBar" class="limit-srcbar"></div>
@@ -3182,8 +3186,6 @@ function applyLimitWarningsToDom(){
   const table = document.getElementById("afterTable");
   if(!table) return;
   const warnings = computeLimitWarnings();
-  const limitNotice = document.getElementById("limitWarnNotice");
-  if(limitNotice) limitNotice.style.display = Object.keys(warnings).length ? "block" : "none";
   table.querySelectorAll(".af-item").forEach(inp=>{
     const key = inp.dataset.col + "|" + inp.dataset.row;
     const td = inp.closest("td");
@@ -3266,6 +3268,7 @@ function limitFileWhen(iso){
       +   '<button type="button" class="lsb-dl">다운로드</button>'
       +   '<button type="button" class="lsb-close">✕</button>'
       + "</div></div>"
+      + '<div class="lsb-notice">직업/나이/병력에 따라서 한도가 달라져 최소한도로 적용시켜놨습니다. 한도표 참고하시고 설계해주세요</div>'
       + '<div class="lsb-body"></div>';
     document.body.appendChild(box);
     box.addEventListener("mouseenter", function(){ clearTimeout(hideTimer); });
