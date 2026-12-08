@@ -25,6 +25,8 @@
   .pay-btn:disabled{background:#a9b6c6;cursor:not-allowed;}
   .msg{font-size:13px;margin-top:14px;padding:10px 12px;border-radius:8px;display:none;}
   .msg.show{display:block;background:#fdecea;color:var(--danger);}
+  /* 토스 결제위젯 영역 */
+  .pay-widget-wrap{margin:18px 0 8px;border:1px solid #e5e8eb;border-radius:14px;background:#fff;overflow:hidden;}
 </style>
 </head>
 <body>
@@ -63,17 +65,47 @@
       <li><b>취소 및 환불</b> · 미사용 크레딧은 결제일로부터 7일 이내 전액 환불됩니다. 일부 사용 시 사용분을 제외한 잔액을 환불합니다. 자세한 내용은 <a href="/terms.html" target="_blank">이용약관</a> · <a href="/refund-policy.html" target="_blank">취소 및 환불 정책</a>을 확인해 주세요.</li>
     </ul>
   </div>
+  <div class="pay-widget-wrap">
+    <div id="payment-method"></div>
+    <div id="agreement"></div>
+  </div>
   <button class="pay-btn" id="payBtn" disabled>결제하기</button>
   <div class="msg" id="errMsg"></div>
 </main>
 
-<script src="https://js.tosspayments.com/v1/payment"></script>
+<script src="https://js.tosspayments.com/v2/standard"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="assets/supabase-client.js"></script>
 <script>
-  // 토스페이먼츠 API 개별 연동 - 라이브 클라이언트 키
-  const TOSS_CLIENT_KEY = "live_ck_24xLea5zVAlJA2xYjdDY3QAMYNwW";
+  // 토스페이먼츠 결제위젯 연동 - 라이브 클라이언트 키 (결제위젯 연동 키: live_gck_)
+  // ※ 결제 승인용 Edge Function(charge-points)의 TOSS_SECRET_KEY 도 같은 묶음의 결제위젯 시크릿 키(live_gsk_)여야 합니다.
+  const TOSS_CLIENT_KEY = "live_gck_PBal2vxj81yAlWW57Lg285RQgOAN";
   const tossPayments = TossPayments(TOSS_CLIENT_KEY);
+  let paymentWidgets = null;   // 결제위젯 (로그인 후 만든다)
+  let widgetReady = false;     // 결제수단·약관 화면이 다 그려졌는지
+
+  // 결제위젯: 카드 + 계약된 간편결제(토스페이·페이코·카카오페이 등)가 승인되는 대로 자동으로 나타난다.
+  async function initPaymentWidget(){
+    try{
+      paymentWidgets = tossPayments.widgets({ customerKey: currentUser.id });
+      await paymentWidgets.setAmount({ currency: "KRW", value: (selected ? selected.price : PACKAGES[0].price) });
+      await Promise.all([
+        paymentWidgets.renderPaymentMethods({ selector: "#payment-method", variantKey: "DEFAULT" }),
+        paymentWidgets.renderAgreement({ selector: "#agreement", variantKey: "AGREEMENT" }),
+      ]);
+      widgetReady = true;
+    }catch(e){
+      console.error("결제위젯 로드 실패", e);
+      const errEl = document.getElementById("errMsg");
+      errEl.textContent = "결제 화면을 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요. (" + (e && e.message ? e.message : e) + ")";
+      errEl.className = "msg show";
+    }
+  }
+  // 패키지를 바꾸면 결제위젯 금액도 같이 바꾼다
+  async function updateWidgetAmount(){
+    if(!paymentWidgets || !selected) return;
+    try{ await paymentWidgets.setAmount({ currency: "KRW", value: selected.price }); }catch(e){ console.error(e); }
+  }
 
   // 크레딧 패키지 — 1크레딧 ≈ 1,000원, 대용량 구매 시 10% 추가 지급
   // ※ 충전업종 규정: 1회 결제 최고 금액은 100,000원을 넘을 수 없습니다.
@@ -105,6 +137,7 @@
       el.classList.toggle("selected", idx === i);
     });
     document.getElementById("payBtn").disabled = false;
+    updateWidgetAmount();
   }
 
   async function startPayment(){
@@ -133,14 +166,26 @@
       return;
     }
 
-    tossPayments.requestPayment("카드", {
-      amount: selected.price,
-      orderId: orderId,
-      orderName: `크레딧 ${selected.credits.toLocaleString()} 충전`,
-      customerEmail: currentUser.email,
-      successUrl: window.location.origin + "/charge-success.html",
-      failUrl: window.location.origin + "/charge-fail.html",
-    });
+    if(!paymentWidgets || !widgetReady){
+      errEl.textContent = "결제 화면을 아직 불러오는 중입니다. 잠시 후 다시 눌러주세요.";
+      errEl.className = "msg show";
+      return;
+    }
+    try{
+      await paymentWidgets.setAmount({ currency: "KRW", value: selected.price });
+      await paymentWidgets.requestPayment({
+        orderId: orderId,
+        orderName: `크레딧 ${selected.credits.toLocaleString()} 충전`,
+        customerEmail: currentUser.email,
+        successUrl: window.location.origin + "/charge-success.html",
+        failUrl: window.location.origin + "/charge-fail.html",
+      });
+    }catch(e){
+      // 결제창을 그냥 닫은 경우는 안내 없이 넘어간다
+      if(e && e.code === "USER_CANCEL") return;
+      errEl.textContent = "결제를 진행하지 못했습니다: " + (e && e.message ? e.message : e);
+      errEl.className = "msg show";
+    }
   }
 
   document.getElementById("payBtn").addEventListener("click", startPayment);
@@ -150,6 +195,7 @@
     if(!session) return;
     currentUser = session.user;
     renderPackages();
+    initPaymentWidget();
   })();
 </script>
 <script>
