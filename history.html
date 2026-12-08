@@ -101,6 +101,11 @@ td.surg-hit{background:var(--pink);}
 .dxm-body{flex:1;overflow:auto;padding:16px 22px;font-size:15px;}
 .dxm-picked{background:#e8f6ec;border:1px solid #bfe5c9;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:14px;color:#1d6b33;}
 .dxm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;}
+.dxm-common{border:1.5px solid #ffd43b;background:#fffbea;border-radius:12px;padding:12px 12px 8px;margin-bottom:14px;}
+.dxm-common h4{margin:0 0 8px;font-size:15px;color:#5c4400;}
+.dxm-common h4 span{font-weight:500;font-size:12.5px;color:#8a6d00;margin-left:6px;}
+.dxm-common .dxitem small{display:block;font-size:12px;color:#8a94a6;margin-top:1px;}
+.dxmodal .dxm-common .dxitem em.cnt{color:#b07d00;font-weight:700;font-size:12.5px;white-space:nowrap;}
 .dxm-drug{border:1px solid #e5e8ef;border-radius:12px;padding:12px 12px 8px;}
 .dxm-drug h4{margin:0 0 8px;font-size:15px;color:#333d4b;}
 .dxmodal .dxitem{display:flex;gap:10px;align-items:center;padding:9px 10px;border-radius:8px;cursor:pointer;font-size:15px;}
@@ -1963,6 +1968,26 @@ function fillDxPop(gi){
   if(g.status === "loading" || !g.status) h += `<div class="dxnote">⏳ 심평원 자료에서 약별 진단 예시를 불러오는 중입니다. 처음 보는 약은 30초~1분 걸릴 수 있어요.</div>`;
   else if(g.status === "fail") h += `<div class="dxnote">불러오지 못했습니다. <button type="button" class="dxretry">다시 불러오기</button></div>`;
   else {
+    // ⭐ 공통 진단코드: 같이 받은 약 2개 이상에 함께 나오는 진단은 실제 진단일 가능성이 높아서 맨 위에 모아 보여준다
+    const withDx = (g.items||[]).filter(it=> it.dx && it.dx.length);
+    if(withDx.length >= 2){
+      const agg = new Map();
+      withDx.forEach(it=> it.dx.forEach(d=>{
+        const o = agg.get(d.code) || { code: d.code, name: d.name, drugs: [], score: 0 };
+        if(!o.drugs.includes(it.label)) o.drugs.push(it.label);
+        o.score += d.share || 0;
+        agg.set(d.code, o);
+      }));
+      const common = Array.from(agg.values()).filter(o=> o.drugs.length >= 2)
+        .sort((a,b)=> b.drugs.length - a.drugs.length || b.score - a.score);
+      h += `<section class="dxm-common"><h4>⭐ 공통 진단코드 <span>같이 받은 약 ${withDx.length}개 중 2개 이상에 함께 나오는 진단</span></h4>`;
+      if(!common.length) h += `<div class="dxnote small">약끼리 겹치는 진단코드가 없습니다</div>`;
+      common.forEach(o=>{
+        const on = g.sel.some(s=>s.code===o.code && s.name===o.name);
+        h += `<div class="dxitem${on?" on":""}" data-code="${escH(o.code)}" data-name="${escH(o.name)}"><i>${on?"☑":"☐"}</i><b>${escH(o.code)}</b><span>${escH(o.name)}<small>${o.drugs.map(escH).join(" · ")}</small></span><em class="cnt">약 ${o.drugs.length}개 공통</em></div>`;
+      });
+      h += `</section>`;
+    }
     h += `<div class="dxm-grid">`;
     (g.items||[]).forEach(it=>{
       h += `<section class="dxm-drug"><h4>💊 ${escH(it.label)}</h4>`;
