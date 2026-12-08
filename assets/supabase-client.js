@@ -75,7 +75,7 @@ async function updateMyFax(fax){
 }
 
 async function getPointCosts(){
-  const defaults = { history: 1, coverage: 3, family_coverage: 1 };
+  const defaults = { history: 1000, coverage: 3000, family_coverage: 1000 };
   const { data, error } = await supabaseClient.from("point_costs").select("feature, cost");
   if(error || !data){
     console.error(error);
@@ -196,7 +196,7 @@ async function getPointLogs(limit){
   return data || [];
 }
 
-/* ---- 크레딧 단가 수정 (관리자) ---- */
+/* ---- 포인트 단가 수정 (관리자) ---- */
 async function adminUpdatePointCost(feature, cost){
   const { error } = await supabaseClient.from('point_costs').update({ cost }).eq('feature', feature);
   if(error) return { ok:false, message:error.message };
