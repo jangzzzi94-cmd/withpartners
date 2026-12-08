@@ -152,7 +152,7 @@ document.getElementById('logoutLink').addEventListener('click', async (e)=>{
   await logout();
 });
 </script>
-<!-- ===== 12월 무료 이벤트 안내 (2026-12-31 까지만 표시) ===== -->
+<!-- ===== 무료 배포 안내 (2027-04-30 까지만 표시) ===== -->
 <style>
   .promo-banner{
     display:flex;align-items:center;gap:10px;flex-wrap:wrap;
@@ -179,7 +179,7 @@ document.getElementById('logoutLink').addEventListener('click', async (e)=>{
 </style>
 <script>
 (function(){
-  var END = new Date("2026-12-31T23:59:59+09:00");   // 이 시각이 지나면 자동으로 사라진다
+  var END = new Date("2027-04-30T23:59:59+09:00");   // 이 시각이 지나면 자동으로 사라진다
   var KEY = "wpPromo202612";
   if(new Date() > END) return;
 
@@ -190,7 +190,7 @@ document.getElementById('logoutLink').addEventListener('click', async (e)=>{
     var box = document.createElement("div");
     box.id = "wpPromoBanner";
     box.className = "promo-banner";
-    box.innerHTML = '<span>🎁</span><span><b>12월 무료 배포 진행 중</b> — 12월 31일까지 보장분석표·병력정리·가족보장분석을 <b>포인트 차감 없이</b> 이용하실 수 있습니다.</span>';
+    box.innerHTML = '<span>🎁</span><span><b>무료 배포 진행 중</b> — 2027년 4월 30일까지 보장분석표·병력정리·가족보장분석을 <b>포인트 차감 없이</b> 이용하실 수 있습니다.</span>';
     var anchor = h1;
     var nx = h1.nextElementSibling;
     while(nx && nx.tagName === "P"){ anchor = nx; nx = nx.nextElementSibling; }
@@ -214,11 +214,11 @@ document.getElementById('logoutLink').addEventListener('click', async (e)=>{
     bg.className = "modal-overlay";
     bg.innerHTML =
       '<div class="modal-card" style="max-width:400px;">' +
-        '<div class="modal-header"><h2>🎁 12월 무료 배포 안내</h2></div>' +
+        '<div class="modal-header"><h2>🎁 무료 배포 안내</h2></div>' +
         '<div class="modal-body promo-modal-body">' +
-          '<p class="big">12월 한 달 동안 모든 기능을 무료로 쓰실 수 있습니다.</p>' +
+          '<p class="big">2027년 4월 30일까지 모든 기능을 무료로 쓰실 수 있습니다.</p>' +
           '<p>보장분석표 · 병력정리 · 가족보장분석 모두 포인트가 차감되지 않습니다.</p>' +
-          '<div class="period">진행 기간 : <b>12월 1일 ~ 12월 31일</b></div>' +
+          '<div class="period">진행 기간 : <b>2026년 12월 1일 ~ 2027년 4월 30일</b></div>' +
           '<div class="promo-modal-btns"><button type="button" class="go" id="wpPromoOk">확인</button></div>' +
         '</div>' +
       '</div>';

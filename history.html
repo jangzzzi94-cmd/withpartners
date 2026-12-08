@@ -107,6 +107,15 @@ button.secondary{background:#eef4ee; color:#2f5c3f; border:1px solid #cfe3cf;pad
 button.secondary:hover{background:#e2eee2;}
 .used-badge{display:none; margin-top:8px; font-size:12px; color:#2f5c3f; background:#eef4ee;border:1px solid #cfe3cf; border-radius:6px; padding:6px 10px;}
 .used-badge.show{display:block;}
+/* 여러 파일 한 번에 올리기 + 종류별 인식 상태 불빛 */
+.kind-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin-top:14px;}
+.kind-item{display:flex;align-items:center;gap:9px;padding:9px 12px;border:1px solid var(--line);border-radius:9px;background:#fff;font-size:13px;min-width:0;}
+.kind-item .dot{width:12px;height:12px;border-radius:50%;background:#e5484d;box-shadow:0 0 0 3px #fde4e4;flex-shrink:0;}
+.kind-item.on .dot{background:#2fb344;box-shadow:0 0 0 3px #dcf3e1;}
+.kind-item .klabel{font-weight:700;flex-shrink:0;min-width:66px;}
+.kind-item .kfile{color:var(--ink-soft);font-family:var(--mono);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.kind-unknown{margin-top:10px;font-size:12.5px;color:#b5453a;}
+@media (max-width:640px){ .kind-grid{grid-template-columns:1fr;} }
 </style>
 </head>
 <body>
@@ -121,7 +130,7 @@ button.secondary:hover{background:#e2eee2;}
     <div class="tab t3">병력정리</div>
   </div>
   <h1>병력정리 자동 매칭</h1>
-  <p class="sub">기본진료정보 + 세부진료정보 (+ 자동차사고 건) 업로드 → 매칭·정렬·하이라이트 → 병력정리 / 병력정리텍스트 자동 생성</p>
+  <p class="sub">진료기본·진료세부 (+ 자동차기본·자동차세부, 처방조제) 한 번에 업로드 → 종류 자동 판별 → 매칭·정렬·하이라이트 → 병력정리 / 병력정리텍스트 자동 생성</p>
   <div class="privacy">업로드한 파일은 서버로 전송되지 않고 이 브라우저 안에서만 처리됩니다</div>
   <div id="creditNotice" class="credit-notice" style="display:none;"></div>
   <button type="button" class="secondary" id="featureGuideBtn" style="margin-bottom:16px;">❓ 사용설명 보기</button>
@@ -150,51 +159,25 @@ button.secondary:hover{background:#e2eee2;}
       if(e.target === this) this.style.display = 'none';
     });
   </script>
-  <div class="grid2">
-    <div class="card">
-      <h3><span class="n">1</span> 기본진료정보 파일</h3>
-      <label class="drop" id="drop1">
-        <input type="file" id="file1" accept=".xlsx,.xls,.xlsm,.pdf">
-        <div class="icon">📄</div>
-        <div>클릭 또는 파일을 끌어다 놓으세요</div>
-        <div class="hint">.xlsx / .xlsm / .pdf</div>
-      </label>
-      <div class="filename" id="fname1"></div>
-    </div>
-    <div class="card">
-      <h3><span class="n">2</span> 세부진료정보 파일</h3>
-      <label class="drop" id="drop2">
-        <input type="file" id="file2" accept=".xlsx,.xls,.xlsm,.pdf">
-        <div class="icon">📄</div>
-        <div>클릭 또는 파일을 끌어다 놓으세요</div>
-        <div class="hint">.xlsx / .xlsm / .pdf</div>
-      </label>
-      <div class="filename" id="fname2"></div>
-    </div>
-  </div>
-  <div class="grid2">
-    <div class="card">
-      <h3><span class="n">3</span> 자동차사고 기본진료정보 <span style="font-weight:400;color:var(--muted,#888);font-size:12px;">(선택)</span></h3>
-      <label class="drop" id="drop3">
-        <input type="file" id="file3" accept=".xlsx,.xls,.xlsm,.pdf">
-        <div class="icon">🚗</div>
-        <div>클릭 또는 파일을 끌어다 놓으세요</div>
-        <div class="hint">.xlsx / .xlsm / .pdf</div>
-      </label>
-      <div class="filename" id="fname3"></div>
-    </div>
-    <div class="card">
-      <h3><span class="n">4</span> 자동차사고 세부진료정보 <span style="font-weight:400;color:var(--muted,#888);font-size:12px;">(선택)</span></h3>
-      <label class="drop" id="drop4">
-        <input type="file" id="file4" accept=".xlsx,.xls,.xlsm,.pdf">
-        <div class="icon">🚗</div>
-        <div>클릭 또는 파일을 끌어다 놓으세요</div>
-        <div class="hint">.xlsx / .xlsm / .pdf</div>
-      </label>
-      <div class="filename" id="fname4"></div>
-    </div>
-  </div>
-  <div class="run-row">
+  <div class="card" style="margin:28px 0 20px;">
+<h3><span class="n">1</span> 진료 자료 올리기 <span style="font-weight:400;color:var(--ink-soft);font-size:12px;">(여러 파일을 한 번에)</span></h3>
+<p class="desc">진료기본 · 진료세부 · 자동차기본 · 자동차세부 · 처방조제 파일을 한꺼번에 넣으면 종류를 알아서 판단합니다. 인식된 항목은 초록불, 없으면 빨간불로 표시됩니다.</p>
+<label class="drop" id="dropAll">
+<input type="file" id="fileAll" accept=".xlsx,.xls,.xlsm,.pdf" multiple>
+<div class="icon">📂</div>
+<div>클릭 또는 파일을 한꺼번에 끌어다 놓으세요</div>
+<div class="hint">.pdf / .xlsx · 여러 개 선택 가능</div>
+</label>
+<div class="kind-grid" id="kindGrid">
+<div class="kind-item" data-kind="base"><i class="dot"></i><span class="klabel">진료기본</span><span class="kfile">없음</span></div>
+<div class="kind-item" data-kind="autoBase"><i class="dot"></i><span class="klabel">자동차기본</span><span class="kfile">없음</span></div>
+<div class="kind-item" data-kind="detail"><i class="dot"></i><span class="klabel">진료세부</span><span class="kfile">없음</span></div>
+<div class="kind-item" data-kind="autoDetail"><i class="dot"></i><span class="klabel">자동차세부</span><span class="kfile">없음</span></div>
+<div class="kind-item" data-kind="rx"><i class="dot"></i><span class="klabel">처방조제</span><span class="kfile">없음</span></div>
+</div>
+<div class="kind-unknown" id="kindUnknown"></div>
+</div>
+<div class="run-row">
     <button class="primary" id="runBtn" disabled>매칭 실행</button>
     <button class="ghost" id="resetBtn">초기화</button>
     <span class="status" id="status"></span>
@@ -598,6 +581,8 @@ async function loadMatrixFromPdf(file){
   return matrix;
 }
 async function loadMatrixAuto(file){
+  // 올릴 때 이미 읽어둔 파일은 다시 읽지 않는다 (큰 PDF도 한 번만 분석)
+  if(typeof FILE_CACHE !== "undefined" && FILE_CACHE.has(file) && FILE_CACHE.get(file).matrix) return FILE_CACHE.get(file).matrix;
   if(/\.pdf$/i.test(file.name)) return await loadMatrixFromPdf(file);
   return await loadMatrix(file);
 }
@@ -812,7 +797,7 @@ function mergeDetail(regular, auto){
 // 병원명 비교용: 공백·괄호 등 기호를 모두 없앤 뒤, 같거나 한쪽이 다른 쪽을 포함하면 같은 병원으로 본다.
 function normInst(s){ return String(s||"").replace(/[^0-9A-Za-z가-힣]/g,""); }
 function instMatch(a,b){ return a.length>=2 && b.length>=2 && (a===b || a.includes(b) || b.includes(a)); }
-function processData(baseMatrix, detailMatrix){
+function processData(baseMatrix, detailMatrix, rxRecs){
   if(baseMatrix.length < 1) throw new Error("기본진료정보 파일에 데이터가 없습니다.");
   let lastColBase = 0;
   const hdr0 = baseMatrix[0]||[];
@@ -887,6 +872,34 @@ function processData(baseMatrix, detailMatrix){
   result = result.map(row=>{ const r=row.slice(); if(r.length>8) r.splice(8, Math.min(2, Math.max(0,r.length-8))); return r; });
   result = result.map(row=>{ const r=row.slice(0,11); while(r.length<11) r.push(null); return r; });
   result[0] = HEADERS_FIXED.slice();
+  // 처방조제(약제명) 매칭용: 약국 행을 지우기 전에, 상병코드별 "날짜 + 병원/약국" 방문 목록을 모아둔다
+  // (기본진료정보에는 약국 조제도 같은 상병코드로 찍혀 있어서, 날짜와 병원/약국 이름으로 처방 파일과 맞출 수 있다)
+  const rxVisitsByCode = new Map();
+  for(let r=1;r<result.length;r++){
+    const row = result[r]; if(!row) continue;
+    const code = removeLeadingAlpha(String(row[5]||"")).trim();
+    const dk = normalizeDateKey(row[1]);
+    if(!code || !dk || code === "$") continue;
+    if(!rxVisitsByCode.has(code)) rxVisitsByCode.set(code, []);
+    rxVisitsByCode.get(code).push({ dk, inst: normInst(row[2]) });
+  }
+  // 이 상병코드로 방문한 날, 그 병원(외래 처방)·약국(조제)에서 나온 먹는 약 이름 (입원 중 투약, 주사·수액 제외, 같은 약은 한 번만)
+  const rxDrugsFor = (code)=>{
+    const visits = rxVisitsByCode.get(code) || [];
+    const seen = new Set(), out = [];
+    const recs = rxRecs.slice().sort((x,y)=> x.date.localeCompare(y.date) || x.no - y.no);
+    for(const rec of recs){
+      if(rec.kind === "입원") continue;
+      const nm = rxShortName(rec.drug);
+      if(!nm || RX_EXCLUDE_RE.test(nm)) continue;
+      const pi = normInst(rec.place);
+      if(!visits.some(v=> v.dk === rec.date && instMatch(v.inst, pi))) continue;
+      if(seen.has(nm)) continue;
+      seen.add(nm); out.push(nm);
+    }
+    return out;
+  };
+
   for(let r=result.length-1;r>=1;r--){
     const row = result[r];
     const nonEmpty = row.some(v=> v!==null && v!==undefined && String(v).trim()!=="");
@@ -903,7 +916,7 @@ function processData(baseMatrix, detailMatrix){
     return bv.localeCompare(av,"ko");
   });
   result = [head, ...dataRows];
-  let textA = "";
+  let textA = ""; let nA = 0;
   for(let r=1;r<result.length;r++){
     const row = result[r];
     const hasHosp = String(row[4]||"").includes("입원");
@@ -923,7 +936,7 @@ function processData(baseMatrix, detailMatrix){
     if(hasHosp) treatText = daysH>0 ? `입원${daysH}일` : "입원";
     if(hasSurg) treatText = treatText ? treatText+", 수술" : "수술";
     let surgText = String(row[10]||"").trim(); if(!surgText) surgText="X";
-    textA += `-병력사항-\n날짜 : ${dateText}\n정확한 진단명 : ${diagName}\n진단코드 : ${codeText}\n부위 : \n치료기간 : ${periodText}\n치료내용 : ${treatText}\n수술명 : ${surgText}\nㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡ\n`;
+    textA += fmtHistoryEntry(++nA, { diag: diagName, code: codeText, start: startDate ? fmtDate(startDate) : dateText, end: endDate ? fmtDate(endDate) : dateText, treat: treatText, surgs: [String(row[10]||"")], drugs: null });
   }
   const agg = new Map();
   for(let r=1;r<result.length;r++){
@@ -950,7 +963,7 @@ function processData(baseMatrix, detailMatrix){
     const ktxt = String(row[10]||"").trim();
     if(ktxt){ a.hasSurg=true; if(!a.surgSet.has(ktxt)) a.surgSet.set(ktxt,true); if(DENTAL_MAJOR_RE.test(ktxt)) a.major=true; }
   }
-  let textB = "";
+  let textB = ""; let nB = 0;
   for(const [, a] of agg){
     const code = a.code;
     if(a.dental && !a.major) continue; // 치과는 임플란트/치조골이식 있을 때만
@@ -962,7 +975,7 @@ function processData(baseMatrix, detailMatrix){
       if(a.sumMedDays>0) treatS = treatS ? `${treatS}, 약${a.sumMedDays}일` : `약${a.sumMedDays}일`;
       treatS = treatS ? `${treatS}, 통원 ${a.visitCnt}일` : `통원 ${a.visitCnt}일`;
       let surgNames = Array.from(a.surgSet.keys()).join(", "); if(!surgNames) surgNames="X";
-      textB += `-병력사항-\n날짜 : ${startS}\n정확한 진단명 : ${a.diag}\n진단코드 : ${code}\n부위 : \n치료기간 : ${startS}~${endS}\n치료내용 : ${treatS}\n수술명 : ${surgNames}\nㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡ\n`;
+      textB += fmtHistoryEntry(++nB, { diag: a.diag, code: code, start: startS, end: endS, treat: treatS, surgs: Array.from(a.surgSet.keys()), drugs: (rxRecs && rxRecs.length) ? rxDrugsFor(code) : null });
     }
   }
 
@@ -1208,11 +1221,227 @@ function setupDrop(dropId, inputId, fnameId, onSet){
     if(f){ input.files = e.dataTransfer.files; onSet(f); fname.textContent="✓ "+f.name; fname.classList.add("show"); }
   });
 }
-setupDrop("drop1","file1","fname1", f=>{ file1=f; updateRunBtn(); });
-setupDrop("drop2","file2","fname2", f=>{ file2=f; updateRunBtn(); });
-setupDrop("drop3","file3","fname3", f=>{ file3=f; updateRunBtn(); });
-setupDrop("drop4","file4","fname4", f=>{ file4=f; updateRunBtn(); });
-function updateRunBtn(){ document.getElementById("runBtn").disabled = !((file1 && file2) || (file3 && file4)); }
+/* ===== 여러 파일 한 번에 올리기: 파일 종류 자동 판별 + 처방조제(약제명) 매칭 ===== */
+let rxFile = null;
+let allFiles = [];
+const FILE_CACHE = new Map();   // File -> { kind, matrix, rx, keys }
+let kindFiles = { base:null, autoBase:null, detail:null, autoDetail:null, rx:null };
+let unknownFiles = [];
+let analyzing = false;
+
+// 처방조제정보 PDF 한 쪽 -> [{no, date, place, kind, drug}]
+// 약품명이 칸 너비 때문에 여러 줄로 쪼개져 있어서, 순번 위치를 기준으로 행을 나누고
+// 행과 행 사이의 가장 큰 빈 간격을 행 경계로 삼아 쪼개진 줄을 다시 붙인다.
+function rxTextIn(cs, x0, x1, y0, y1, sep){
+  const sel = cs.filter(c=>c.x>=x0 && c.x<x1 && c.y>y0 && c.y<=y1);
+  const rows = [];
+  sel.sort((a,b)=>b.y-a.y).forEach(c=>{ const r = rows.find(r=>Math.abs(r.y-c.y)<=2); if(r) r.cs.push(c); else rows.push({y:c.y, cs:[c]}); });
+  rows.sort((a,b)=>b.y-a.y);
+  return rows.map(r=>{ r.cs.sort((a,b)=>a.x-b.x); let s="", p=null; r.cs.forEach(c=>{ if(p && c.x-(p.x+p.w)>2.2) s+=" "; s+=c.s; p=c; }); return s; }).join(sep);
+}
+function rxParsePage(cs){
+  const hdr = cs.find(c=>/약품명/.test(c.s)) || cs.find(c=>c.s==="품" && cs.some(d=>d.s==="약" && Math.abs(d.y-c.y)<1 && c.x-d.x>5 && c.x-d.x<12));
+  if(!hdr) return [];
+  const top = hdr.y - 12;
+  const dots = cs.filter(c=>/^·/.test(c.s) && c.x<40 && c.y<hdr.y-20).map(c=>c.y);
+  const bottom = dots.length ? Math.max(...dots)+6 : 40;
+  const body = cs.filter(c=>c.y<top && c.y>bottom);
+  const dig = body.filter(c=>c.x<62 && /^\d+$/.test(c.s));
+  const byY = [];
+  dig.sort((a,b)=>b.y-a.y).forEach(c=>{ const r = byY.find(r=>Math.abs(r.y-c.y)<=1.5); if(r) r.cs.push(c); else byY.push({y:c.y, cs:[c]}); });
+  const anchors = byY.map(r=>({ y:r.y, no:Number(r.cs.sort((a,b)=>a.x-b.x).map(c=>c.s).join("")) }));
+  const ys = [...new Set(body.filter(c=>c.x>=62).map(c=>Math.round(c.y*2)/2))].sort((a,b)=>b-a);
+  const cut = (yA, yB)=>{ const pts=[yA, ...ys.filter(y=>y<yA-1 && y>yB+1), yB]; let best=(yA+yB)/2, g=-1; for(let i=0;i<pts.length-1;i++){ const d=pts[i]-pts[i+1]; if(d>g){ g=d; best=(pts[i]+pts[i+1])/2; } } return best; };
+  return anchors.map((a,i)=>{
+    const up = i===0 ? top : cut(anchors[i-1].y, a.y);
+    const dn = i===anchors.length-1 ? bottom : cut(a.y, anchors[i+1].y);
+    const left = rxTextIn(body, 62, 250, dn, up, " ").replace(/\s+/g," ").trim();
+    const m = left.match(/(\d{4})-?(\d{2})-?(\d{2})/);
+    return {
+      no: a.no,
+      date: m ? `${m[1]}-${m[2]}-${m[3]}` : "",
+      place: (m ? left.replace(m[0], "") : left).replace(/\s+/g, ""),
+      kind: rxTextIn(body, 245, 287.5, dn, up, "").replace(/\s+/g, ""),
+      drug: rxTextIn(body, 287.5, 384, dn, up, "").replace(/\s+/g, "")
+    };
+  }).filter(r=>r.date && r.drug);
+}
+function parseRxPages(pages){
+  const out = [];
+  pages.forEach(pg=>{
+    const sc = (pg.width || 595.28) / 595.28;
+    const cs = pg.items.filter(it=>it.text && it.text.trim()!=="").map(it=>({ s:it.text, x:it.x0/sc, y:(pg.height-it.top)/sc, w:(it.width||0)/sc }));
+    rxParsePage(cs).forEach(r=>out.push(r));
+  });
+  return out;
+}
+// "놀텍정10밀리그램(일라프라졸)_(10mg/1정)" -> "놀텍정10밀리그램"
+function rxShortName(d){
+  const s = String(d||"").replace(/\s+/g,"");
+  const i = s.search(/\(|\[|_\(/);
+  const n = (i>0 ? s.slice(0,i) : s).replace(/_+$/,"");
+  return n || s;
+}
+// 병원에서 맞은 주사·수액·흡입제 등은 약제명에서 뺀다 (먹는 약만)
+const RX_EXCLUDE_RE = /주사|주(?=\d|%|_|\(|\[|$)|수액|식염|포도당|하트만|링거|흡입|산소|아산화질소|관류|세척/;
+
+function pageTextNoSpace(page){ return (page && page.items ? page.items.map(it=>it.text).join("") : "").replace(/\s+/g,""); }
+function headerText(m){ return ((m && m[0]) || []).map(x=>String(x==null?"":x)).join("").replace(/\s+/g,""); }
+
+async function analyzeFile(file){
+  if(FILE_CACHE.has(file)) return FILE_CACHE.get(file);
+  let info = { kind:"unknown" };
+  try{
+    if(/\.pdf$/i.test(file.name)){
+      const pages = await extractPdfPages(file);
+      const t = pages.length ? pageTextNoSpace(pages[0]) : "";
+      if(t.includes("처방조제정보")){
+        const recs = parseRxPages(pages);
+        info = recs.length ? { kind:"rx", rx:recs } : { kind:"unknown" };
+      } else {
+        const res = processPdfPages(pages);
+        if(res.rows.length){
+          const matrix = [res.header.slice()];
+          res.rows.forEach(r=>matrix.push(r.map(coerceCell)));
+          let kind = "unknown";
+          if(t.includes("기본진료정보")) kind = (t.includes("자동차보험") || t.includes("청구진료비")) ? "autoBase" : "base";
+          else if(t.includes("세부진료정보")) kind = "detail";
+          else if(isAutoBaseMatrix(matrix)) kind = "autoBase";
+          else { const h = headerText(matrix); if(h.includes("코드명")) kind = "detail"; else if(h.includes("주상병명")) kind = "base"; }
+          info = { kind, matrix };
+        }
+      }
+    } else {
+      const m = await loadMatrix(file);
+      const h = headerText(m);
+      let kind = "unknown";
+      if(isAutoBaseMatrix(m)) kind = "autoBase";
+      else if(h.includes("코드명")) kind = "detail";
+      else if(h.includes("주상병명")) kind = "base";
+      info = { kind, matrix:m };
+    }
+  }catch(e){
+    console.error("파일 분석 실패:", file.name, e);
+    info = { kind:"unknown", error: e && e.message };
+  }
+  FILE_CACHE.set(file, info);
+  return info;
+}
+// "날짜|병원" 목록 (세부 파일이 건강보험용인지 자동차용인지 가를 때 쓴다)
+function visitKeysOf(matrix, auto){
+  const s = new Set();
+  const m = auto ? normalizeAutoBase(matrix) : matrix;
+  for(let i=1;i<(m||[]).length;i++){
+    const r = m[i]; if(!r) continue;
+    const d = normalizeDateKey(r[1]); if(!d) continue;
+    s.add(d + "|" + normInst(r[2]));
+  }
+  return s;
+}
+function assignKinds(){
+  kindFiles = { base:null, autoBase:null, detail:null, autoDetail:null, rx:null };
+  unknownFiles = [];
+  const details = [];
+  // 같은 종류를 다시 올리면 나중에 올린 파일로 바꾼다
+  allFiles.forEach(f=>{
+    const info = FILE_CACHE.get(f) || { kind:"unknown" };
+    if(info.kind === "detail") details.push(f);
+    else if(Object.prototype.hasOwnProperty.call(kindFiles, info.kind)) kindFiles[info.kind] = f;
+    else unknownFiles.push(f);
+  });
+  // 진료세부와 자동차세부는 양식이 완전히 같아서, 안의 "날짜+병원"이 어느 기본 파일과 맞는지로 가른다
+  const bKeys = kindFiles.base ? visitKeysOf(FILE_CACHE.get(kindFiles.base).matrix, false) : null;
+  const aKeys = kindFiles.autoBase ? visitKeysOf(FILE_CACHE.get(kindFiles.autoBase).matrix, true) : null;
+  const scored = details.map((f, idx)=>{
+    const info = FILE_CACHE.get(f);
+    const keys = info.keys || (info.keys = visitKeysOf(info.matrix, false));
+    const hit = S=>{ if(!S) return 0; let n=0; keys.forEach(k=>{ if(S.has(k)) n++; }); return n; };
+    const b = hit(bKeys), a = hit(aKeys);
+    let pref;
+    if(a !== b) pref = a > b ? "autoDetail" : "detail";
+    else if(kindFiles.autoBase && !kindFiles.base) pref = "autoDetail";
+    else if(kindFiles.base && !kindFiles.autoBase) pref = "detail";
+    else pref = /교통|자동차|자보|사고/.test(f.name) ? "autoDetail" : "detail";
+    return { f, idx, pref, margin: Math.abs(a-b) };
+  });
+  scored.sort((x,y)=> y.margin - x.margin || y.idx - x.idx);
+  scored.forEach(s=>{
+    const other = s.pref === "detail" ? "autoDetail" : "detail";
+    if(!kindFiles[s.pref]) kindFiles[s.pref] = s.f;
+    else if(!kindFiles[other]) kindFiles[other] = s.f;
+    else unknownFiles.push(s.f);
+  });
+  file1 = kindFiles.base; file2 = kindFiles.detail; file3 = kindFiles.autoBase; file4 = kindFiles.autoDetail;
+  rxFile = kindFiles.rx;
+}
+function renderKindGrid(){
+  document.querySelectorAll("#kindGrid .kind-item").forEach(el=>{
+    const k = el.dataset.kind, f = kindFiles[k];
+    el.classList.toggle("on", !!f);
+    const info = f ? FILE_CACHE.get(f) : null;
+    const extra = (f && k === "rx" && info && info.rx) ? " · 처방 " + info.rx.length + "건" : "";
+    el.querySelector(".kfile").textContent = f ? (f.name + extra) : "없음";
+    el.title = f ? f.name : "";
+  });
+  const unk = document.getElementById("kindUnknown");
+  if(unk) unk.textContent = unknownFiles.length ? ("🔴 종류를 알 수 없거나 겹치는 파일 (사용 안 함): " + unknownFiles.map(f=>f.name).join(", ")) : "";
+}
+async function addFiles(fileList){
+  const files = Array.from(fileList || []).filter(f=>/\.(pdf|xlsx|xlsm|xls)$/i.test(f.name));
+  if(!files.length) return;
+  const status = document.getElementById("status");
+  analyzing = true; updateRunBtn();
+  status.className = "status";
+  for(let i=0;i<files.length;i++){
+    status.textContent = `파일 종류를 확인하는 중... (${i+1}/${files.length}) ${files[i].name}`;
+    await analyzeFile(files[i]);
+    if(!allFiles.includes(files[i])) allFiles.push(files[i]);
+  }
+  assignKinds();
+  renderKindGrid();
+  analyzing = false;
+  const miss = [];
+  if(file1 && !file2) miss.push("진료세부"); if(file2 && !file1) miss.push("진료기본");
+  if(file3 && !file4) miss.push("자동차세부"); if(file4 && !file3) miss.push("자동차기본");
+  status.textContent = miss.length ? ("⚠ " + miss.join(", ") + " 파일도 함께 올려주세요.") : "";
+  status.className = miss.length ? "status err" : "status";
+  updateRunBtn();
+}
+(function setupMultiDrop(){
+  const drop = document.getElementById("dropAll");
+  const input = document.getElementById("fileAll");
+  if(!drop || !input) return;
+  input.addEventListener("change", async ()=>{ if(input.files && input.files.length){ await addFiles(input.files); } input.value = ""; });
+  drop.addEventListener("dragover", e=>{ e.preventDefault(); drop.classList.add("drag"); });
+  drop.addEventListener("dragleave", ()=> drop.classList.remove("drag"));
+  drop.addEventListener("drop", e=>{ e.preventDefault(); drop.classList.remove("drag"); if(e.dataTransfer.files && e.dataTransfer.files.length) addFiles(e.dataTransfer.files); });
+  renderKindGrid();
+})();
+// 진단명(괄호 안 쉼표 포함)을 깨지 않게, 괄호 바깥의 쉼표에서만 수술명을 나눈다
+function splitSurgNames(s){
+  const out = []; let depth = 0, cur = "";
+  const str = String(s || "");
+  for(const ch of str){
+    if(ch==="(" || ch==="[" || ch==="{") depth++;
+    else if(ch===")" || ch==="]" || ch==="}") depth = Math.max(0, depth-1);
+    if(ch==="," && depth===0){ if(cur.trim()) out.push(cur.trim()); cur = ""; continue; }
+    cur += ch;
+  }
+  if(cur.trim()) out.push(cur.trim());
+  return out;
+}
+// 새 병력 양식 (간편은 drugs 없이, 표준체는 처방조제 파일이 있을 때만 약제명 포함)
+function fmtHistoryEntry(n, o){
+  let t = `📌 [병력 ${n}]\n- 진단명 : ${o.diag} / ${o.code}\n- 부위 : 미기재\n- 기간 : ${o.start} ~ ${o.end}\n- 치료 : ${o.treat}\n`;
+  const surgs = [];
+  (o.surgs || []).forEach(s=>{ splitSurgNames(s).forEach(x=>{ if(x && x!=="X" && !surgs.includes(x)) surgs.push(x); }); });
+  if(surgs.length) t += `\n💉 수술명 \n` + surgs.map(s=>`- ${s}`).join("\n") + `\n`;
+  if(o.drugs && o.drugs.length) t += `\n💊 약제명\n${o.drugs.join(" / ")}\n`;
+  t += `\nㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡㅡ\n\n`;
+  return t;
+}
+
+function updateRunBtn(){ document.getElementById("runBtn").disabled = (typeof analyzing !== "undefined" && analyzing) || !((file1 && file2) || (file3 && file4)); }
 // 매칭 실행 버튼에 차감될 포인트를 표시한다 (관리자/골드는 차감이 없으므로 그냥 "매칭 실행")
 function updateRunBtnLabel(){
   const b = document.getElementById("runBtn");
@@ -1235,14 +1464,11 @@ function updateRunBtnLabel(){
   }
 }
 document.getElementById("resetBtn").addEventListener("click", ()=>{
-  file1=null; file2=null; file3=null; file4=null;
-  ["1","2","3","4"].forEach(n=>{
-    document.getElementById("file"+n).value="";
-    document.getElementById("fname"+n).classList.remove("show");
-  });
+  allFiles = []; FILE_CACHE.clear(); assignKinds(); renderKindGrid();
+  const fa = document.getElementById("fileAll"); if(fa) fa.value = "";
   document.getElementById("results").classList.remove("show");
-  document.getElementById("status").textContent="";
-  document.getElementById("status").className="status";
+  document.getElementById("status").textContent = "";
+  document.getElementById("status").className = "status";
   updateRunBtn();
 });
 document.querySelectorAll(".tabbtn").forEach(btn=>{
@@ -1305,8 +1531,8 @@ document.getElementById("runBtn").addEventListener("click", async ()=>{
         runBtn.disabled = true;
         runBtn.dataset.busy = "1";
         try{
-                  if(!!file1 !== !!file2) throw new Error("1번(기본진료정보)과 2번(세부진료정보)은 함께 올려주세요.");
-                  if(!!file3 !== !!file4) throw new Error("3번(자동차사고 기본)과 4번(자동차사고 세부)은 함께 올려주세요.");
+                  if(!!file1 !== !!file2) throw new Error("진료기본과 진료세부 파일은 함께 올려주세요.");
+                  if(!!file3 !== !!file4) throw new Error("자동차기본과 자동차세부 파일은 함께 올려주세요.");
                   if(!file1 && !file3) throw new Error("파일을 올려주세요.");
                   let regBase=null, regDetail=null, autoBase=null, autoDetail=null;
                   if(file1){
@@ -1324,7 +1550,7 @@ document.getElementById("runBtn").addEventListener("click", async ()=>{
                   const baseMatrix = mergeBase(regBase, autoBase);
                   const detailMatrix = mergeDetail(regDetail, autoDetail);
                   const autoCount = autoBase ? autoBase.length-1 : 0;
-                  const { matrix, textA, textB, textC, textD, dentalUnknown } = processData(baseMatrix, detailMatrix);
+                  const { matrix, textA, textB, textC, textD, dentalUnknown } = processData(baseMatrix, detailMatrix, (rxFile && FILE_CACHE.get(rxFile) && FILE_CACHE.get(rxFile).rx) || null);
 
                   if(!freeUnlimited && historyCost > 0){
                               const ok = await spendPoints('history');
