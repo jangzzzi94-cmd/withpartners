@@ -2221,6 +2221,9 @@ document.getElementById("runBtn").addEventListener("click", async ()=>{
                                             status.textContent="포인트 차감에 실패했습니다. 포인트가 부족하거나 승인 상태를 확인해주세요. (결과는 저장되지 않았습니다)";
                                             return;
                               }
+                  } else if(!(myProfile && myProfile.role === 'admin') && typeof logUsage === "function"){
+                              // 차감이 없어도(무료 기간·골드 회원) 매칭을 했다는 기록은 남긴다
+                              logUsage('history');
                   }
 
                   lastResult = { matrix, textA, textB, textC, textD, rawBase: regBase, rawDetail: regDetail, rawAutoBase: autoBase, rawAutoDetail: autoDetail, rawRx, rawMed, baseName: (file1||file3).name.replace(/\.(xlsx|xlsm|xls|pdf)$/i,"") };

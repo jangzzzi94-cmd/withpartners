@@ -607,12 +607,15 @@ async function loadPointLogs(){
   logs.forEach(function(log){
     const tr = document.createElement("tr");
     const sign = log.delta > 0 ? "+" : "";
-    const color = log.delta > 0 ? "#2f7d4d" : "#c0392b";
+    const color = log.delta > 0 ? "#2f7d4d" : (log.delta < 0 ? "#c0392b" : "#8a94a6");
+    const REASON_KO = { history:"병력정리", coverage:"보장분석표", family_coverage:"가족보장분석", charge:"포인트 충전", admin_grant:"관리자 지급" };
+    const reasonText = REASON_KO[log.reason] ? REASON_KO[log.reason] + " (" + log.reason + ")" : (log.reason || '');
+    const deltaText = log.delta === 0 ? "사용" : (sign + log.delta);
     tr.innerHTML = `
       <td>${fmtDate(log.created_at)}</td>
       <td>${memberLabel(log.user_id)}</td>
-      <td style="color:${color};font-weight:700;">${sign}${log.delta}</td>
-      <td>${log.reason || ''}${log.note ? ' · ' + log.note : ''}</td>
+      <td style="color:${color};font-weight:700;">${deltaText}</td>
+      <td>${reasonText}${log.note ? ' · ' + log.note : ''}</td>
     `;
     tbody.appendChild(tr);
   });

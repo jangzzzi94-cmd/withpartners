@@ -487,6 +487,7 @@ let familyCoverageCost = 1; // 1회 PDF 저장당 차감 포인트. 관리자가
   if(!session) return;
   const myProfile = await getMyProfile();
   freeUnlimited = !!myProfile && (myProfile.role === 'admin' || myProfile.role === 'gold');
+  window.__wpRole = myProfile ? myProfile.role : "";
   if(!freeUnlimited){
     const costs = await getPointCosts(); // 관리자가 admin.html에서 수정한 최신 차감 포인트를 읽어온다
     familyCoverageCost = costs.family_coverage;
@@ -1054,6 +1055,8 @@ async function downloadPDF(){
       alert("포인트 차감에 실패했습니다. 포인트가 부족하거나 승인 상태를 확인해주세요. (PDF는 저장되지 않았습니다)");
       return;
     }
+  } else if(window.__wpRole !== 'admin' && typeof logUsage === "function"){
+    logUsage('family_coverage'); // 차감이 없어도 사용 기록은 남긴다
   }
 
   if(typeof refreshCreditBadge === "function") refreshCreditBadge();
