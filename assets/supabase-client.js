@@ -86,6 +86,11 @@ async function getPointCosts(){
   return map;
 }
 
+// 포인트 차감이 없는 사용(무료 기간·골드 회원 등)도 관리자 로그에 "사용" 기록을 남긴다. 실패해도 화면 작업은 막지 않는다.
+async function logUsage(feature){
+  try{ await supabaseClient.rpc("log_usage", { p_feature: feature }); }catch(e){ console.warn("사용 기록 실패", e); }
+}
+
 async function spendPoints(feature){
   const { data, error } = await supabaseClient.rpc("spend_points", { p_feature: feature });
   if(error){
