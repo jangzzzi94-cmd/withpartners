@@ -478,7 +478,7 @@ const CLAUSE_ROW_MAP = {
   "화재벌금담보": 41, "교통사고 벌금(대인)": 38, "다빈도질병수술": 21,
   "항암방사선약물치료비": 13, "항암방사선치료비": 13, "뇌혈관질환진단": 15,
   "허혈성심장질환진단": 19, "급성심근경색진단": 20, "암진단": 11, "암진단(유병자)": 11,
-  "소액암진단(유사암진단)": 12, "가족생활배상책임": 40, "뇌출혈진단": 17,
+  "소액암진단(유사암진단)": 12, "가족생활배상책임": 40, "일상생활배상책임": 40, "가족일상생활배상책임": 40, "자녀일상생활배상책임": 40, "뇌출혈진단": 17,
   "뇌졸중진단": 16, "간병인질병입원일당": 30, "부정맥": 18, "표적항암약물": 14,
   "상해간병인사용일당": 31, "질병간병인사용일당": 30,
 };
@@ -999,6 +999,8 @@ function matchCoverageLines(lines){
         targetRow = CLAUSE_ROW_MAP[nameE];
       } else if(nameE.includes("교통사고처리지원금")){
         targetRow = CLAUSE_ROW_MAP["교통사고처리지원금"];
+      } else if(/일상생활배상|생활배상책임/.test(nameE) || /일상생활배상|생활배상책임/.test(nameD)){
+        targetRow = 40; // 일상생활/가족/자녀 일상생활배상책임 -> 배상책임
       } else if(nameD){
         if(nameD.includes("부정맥")) targetRow = CLAUSE_ROW_MAP["부정맥"];
         else if(nameD.includes("표적항암약물")) targetRow = CLAUSE_ROW_MAP["표적항암약물"];
@@ -3026,6 +3028,15 @@ function renderDiffSheet(){
      N개월 이내인 것이 있으면 그것도 함께 포함해서 계산한다 (가입일을 알 수 없는 기존 상품은
      제외-- 확인할 수 없는 것을 포함시키지 않는다).
    ========================================================================= */
+// 보험사 이름 표기를 하나로 맞춘다 (KB손보 / KB 손해보험 / 케이비손해 -> KB손해, DB손보 -> DB손해, 한화손보 -> 한화손해 등)
+function canonInsurer(s){
+  let t = String(s == null ? "" : s).replace(/\s+/g, "").replace(/\(주\)|㈜|주식회사/g, "").toUpperCase();
+  t = t.replace(/^케이비/, "KB").replace(/^디비/, "DB").replace(/^엔에이치/, "NH").replace(/^에이아이지/, "AIG").replace(/^엠지/, "MG");
+  t = t.replace(/(손해보험|손보|손해)$/, "손해").replace(/(화재해상보험|화재보험)$/, "화재").replace(/생명보험$/, "생명");
+  if(t === "메리츠") t = "메리츠화재";
+  if(t === "현대") t = "현대해상";
+  return t;
+}
 let otherCompanyLimitsMap = {}; // { [보험사]: { [row]: {max_total_limit, count_limit_months, count_limit_count, amount_limit_months, amount_limit_amount} } }
 
 async function loadOtherCompanyLimits(){
@@ -3035,8 +3046,9 @@ async function loadOtherCompanyLimits(){
     const map = {};
     (data||[]).forEach(r=>{
       if(!r.insurer || !r.coverage_row) return;
-      if(!map[r.insurer]) map[r.insurer] = {};
-      map[r.insurer][r.coverage_row] = {
+      const insKey = canonInsurer(r.insurer);
+      if(!map[insKey]) map[insKey] = {};
+      map[insKey][r.coverage_row] = {
         max_total_limit: r.max_total_limit,
         max_total_limit_silson: (r.max_total_limit_silson === undefined ? null : r.max_total_limit_silson),
         note: r.note || "",
@@ -3101,7 +3113,7 @@ function computeLimitWarnings(){
   afterColumns.forEach((c,i)=>{ if(c.source === "manual") manualIdxs.push(i); });
   const insurersWithNew = new Set();
   manualIdxs.forEach(i=>{
-    const ins = (afterColumns[i].insurer||"").trim();
+    const ins = canonInsurer(afterColumns[i].insurer);
     if(ins) insurersWithNew.add(ins);
   });
   if(!insurersWithNew.size) return warnings;
@@ -3126,7 +3138,7 @@ function computeLimitWarnings(){
       const limit = rowLimits[row];
       if(!limit) return;
       // 실제로 이 보험사로 새로 가입하는 열들만 화면에 표시(빨간 테두리) 대상이 된다.
-      const ownNewCols = newColsAtRow.filter(i=> (afterColumns[i].insurer||"").trim() === insurer);
+      const ownNewCols = newColsAtRow.filter(i=> canonInsurer(afterColumns[i].insurer) === insurer);
       if(!ownNewCols.length) return;
 
       const reasons = [];
@@ -3229,8 +3241,9 @@ async function loadLimitFiles(){
       if(!r) return;
       if(r.id) byId[r.id] = r;
       if(!r.insurer) return;
-      const cur = latest[r.insurer];
-      if(!cur || String(r.uploaded_at || "") > String(cur.uploaded_at || "")) latest[r.insurer] = r;
+      const k = canonInsurer(r.insurer);
+      const cur = latest[k];
+      if(!cur || String(r.uploaded_at || "") > String(cur.uploaded_at || "")) latest[k] = r;
     });
     limitFilesMap = latest;
     limitFilesById = byId;
@@ -3239,7 +3252,7 @@ async function loadLimitFiles(){
 // 이 담보(보험사 + 담보행)의 한도가 "어느 파일에서 온 값인지" 찾아준다.
 // 담보에 기록이 없으면 그 보험사의 가장 최근 원본을 보여준다.
 function limitFileFor(insurer, row){
-  const ins = String(insurer || "").trim();
+  const ins = canonInsurer(insurer);
   if(!ins) return null;
   const lim = (otherCompanyLimitsMap[ins] || {})[row];
   if(lim && lim.source_file_id && limitFilesById[lim.source_file_id]) return limitFilesById[lim.source_file_id];

@@ -103,7 +103,27 @@ td.surg-hit{background:var(--pink);}
 .dxm-help{font-size:12.5px;color:#6b7684;margin:4px 0 10px;}
 .dxm-search{width:100%;box-sizing:border-box;padding:11px 14px;border:1px solid #d9dee8;border-radius:10px;font-size:15px;font-family:inherit;outline:none;}
 .dxm-search:focus{border-color:#4c6ef5;box-shadow:0 0 0 3px rgba(76,110,245,.12);}
-.dxm-body{flex:1;overflow:auto;padding:14px 22px 18px;}
+.dxm-body{flex:1;overflow:auto;padding:14px 22px 18px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
+.dxmodal-bg{overscroll-behavior:contain;}
+@media (max-width:640px){
+  .dxmodal-bg{padding:0;}
+  .dxmodal{width:100vw;height:100dvh;max-height:100dvh;border-radius:0;}
+  .dxm-head,.dxm-top,.dxm-body,.dxm-foot{padding-left:14px;padding-right:14px;}
+  .dxm-cards{grid-template-columns:1fr;gap:8px;}
+  .dxm-head{padding-top:12px;padding-bottom:10px;}
+  .dxm-title{font-size:16px;}
+  .dxm-top{padding-top:8px;padding-bottom:8px;}
+  .dxm-meta{font-size:12.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+  .dxm-help{display:none;}
+  .dxm-search{margin-top:6px;padding:9px 12px;font-size:16px;}
+  .dxcard{padding:10px 14px;}
+  .dxcard .c{font-size:17px;}
+  .dxcard .n{font-size:14.5px;}
+  .dxm-foot{flex-wrap:wrap;gap:8px;padding-top:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom));}
+  .dxm-foot .dxm-count{flex:0 0 100%;font-size:12.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+  .dxm-foot button.dxclear{flex:1;white-space:nowrap;}
+  .dxm-foot .dxm-done{flex:2;white-space:nowrap;}
+}
 .dxm-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;}
 .dxcard{position:relative;border:1px solid #e1e5ec;border-radius:12px;padding:12px 16px 12px;cursor:pointer;background:#fff;transition:background .12s,border-color .12s;}
 .dxcard:hover{border-color:#aab6d3;background:#f8faff;}
@@ -1959,6 +1979,8 @@ function ensureDxModal(){
     else if(e.target.closest(".dxretry")){ loadDxForGroup(gi); fillDxPop(gi); }
   });
   document.addEventListener("keydown", e=>{ if(e.key === "Escape" && dxModal.style.display !== "none") hideDxPop(); });
+  // 창 안의 목록 말고 다른 곳을 손가락으로 끌면 화면이 움직이지 않게 막는다
+  dxModal.addEventListener("touchmove", e=>{ if(!e.target.closest(".dxm-body")) e.preventDefault(); }, { passive:false });
   document.body.appendChild(dxModal);
   return dxModal;
 }
@@ -2001,10 +2023,26 @@ function showDxPop(btn){
   dxModal.querySelector(".dxm-search").value = "";
   fillDxPop(gi);
   dxModal.style.display = "flex";
-  document.documentElement.style.overflow = "hidden";
+  lockPageScroll(true);
   dxPop.scrollTop = 0;
 }
-function hideDxPop(){ if(dxModal){ dxModal.style.display = "none"; document.documentElement.style.overflow = ""; } }
+// 창이 떠 있는 동안 바깥 화면은 고정 (휴대폰에서 바깥이 같이 움직이지 않게: body를 고정하고 스크롤 위치를 기억)
+let __dxScrollY = 0, __dxLocked = false;
+function lockPageScroll(on){
+  const b = document.body, html = document.documentElement;
+  if(on && !__dxLocked){
+    __dxScrollY = window.scrollY || html.scrollTop || 0;
+    b.style.position = "fixed"; b.style.top = (-__dxScrollY) + "px"; b.style.left = "0"; b.style.right = "0"; b.style.width = "100%";
+    html.style.overflow = "hidden"; b.style.overflow = "hidden";
+    __dxLocked = true;
+  } else if(!on && __dxLocked){
+    b.style.position = ""; b.style.top = ""; b.style.left = ""; b.style.right = ""; b.style.width = "";
+    html.style.overflow = ""; b.style.overflow = "";
+    window.scrollTo(0, __dxScrollY);
+    __dxLocked = false;
+  }
+}
+function hideDxPop(){ if(dxModal){ dxModal.style.display = "none"; lockPageScroll(false); } }
 document.addEventListener("click", e=>{
   const b = e.target.closest && e.target.closest(".dxbtn");
   if(!b) return;
