@@ -61,10 +61,20 @@
 <h2 style="font-size:15px;margin:0 0 6px;color:var(--navy-950);">포인트 지급/사용 로그</h2>
 <button type="button" class="btn-ghost" id="togglePointLogBtn">펼치기</button>
 <div id="pointLogSectionBody" style="display:none;margin-top:16px;">
+<style>
+#pointLogWrap{overflow-x:auto;}
+#pointLogTable{table-layout:auto;}
+#pointLogTable th,#pointLogTable td{white-space:nowrap;vertical-align:middle;padding:8px 14px;}
+#pointLogTable td.t{font-variant-numeric:tabular-nums;color:#4e5968;}
+#pointLogTable td.d{text-align:center;width:70px;}
+#pointLogTable th.d{text-align:center;}
+</style>
+<div id="pointLogWrap">
 <table class="admin-table" id="pointLogTable">
-<thead><tr><th>일시</th><th>회원</th><th>변동</th><th>내용</th></tr></thead>
+<thead><tr><th>일시</th><th>회원</th><th class="d">변동</th><th>내용</th></tr></thead>
 <tbody id="pointLogRows"><tr><td colspan="4">불러오는 중...</td></tr></tbody>
 </table>
+</div>
 </div>
 </div>
 
@@ -490,6 +500,13 @@ function memberLabel(id){
   if(!m) return id.slice(0,8) + "…";
   return m.name || m.nickname || m.email || "(알 수 없음)";
 }
+// 로그용: 날짜 + 시:분 (한국 시간)
+function fmtDateTime(iso){
+  if(!iso) return "-";
+  const d = new Date(iso); if(isNaN(d)) return String(iso).slice(0,16).replace("T"," ");
+  const p = n=> String(n).padStart(2,"0");
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
 function fmtDate(iso){
   if(!iso) return "-";
   return String(iso).slice(0,10);
@@ -605,13 +622,14 @@ async function loadPointLogs(){
     const sign = log.delta > 0 ? "+" : "";
     const color = log.delta > 0 ? "#2f7d4d" : (log.delta < 0 ? "#c0392b" : "#8a94a6");
     const REASON_KO = { history:"병력정리", coverage:"보장분석표", family_coverage:"가족보장분석", charge:"포인트 충전", admin_grant:"관리자 지급" };
-    const reasonText = REASON_KO[log.reason] ? REASON_KO[log.reason] + " (" + log.reason + ")" : (log.reason || '');
+    const reasonText = REASON_KO[log.reason] || (log.reason || '');
     const deltaText = log.delta === 0 ? "사용" : (sign + log.delta);
+    const note = (log.note && log.note !== "사용(차감 없음)") ? ' · ' + log.note : '';
     tr.innerHTML = `
-      <td>${fmtDate(log.created_at)}</td>
+      <td class="t">${fmtDateTime(log.created_at)}</td>
       <td>${memberLabel(log.user_id)}</td>
-      <td style="color:${color};font-weight:700;">${deltaText}</td>
-      <td>${reasonText}${log.note ? ' · ' + log.note : ''}</td>
+      <td class="d" style="color:${color};font-weight:700;">${deltaText}</td>
+      <td>${reasonText}${note}</td>
     `;
     tbody.appendChild(tr);
   });
