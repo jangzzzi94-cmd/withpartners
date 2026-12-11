@@ -367,10 +367,12 @@ document.getElementById("styleSaveBtn").addEventListener("click", async function
 });
 
 /* ============================ 기능별 포인트 단가 ============================ */
-var pointCostFeatureLabels = { history: "병력정리", coverage: "보장분석표", family_coverage: "가족보장분석" };
+// 항목 이름은 DB(point_costs.label)에 저장된 값을 쓴다 -- 새 항목이 생기면 DB에 한 줄 추가하는 것만으로 여기에 나온다
+var pointCostFeatureLabels = { history: "병력정리", coverage: "보장분석표", family_coverage: "가족보장분석", confirm: "3종확인서" };
 async function loadPointCosts(){
   const wrap = document.getElementById("pointCostRows");
-  const { data, error } = await supabaseClient.from("point_costs").select("feature, cost").order("feature", { ascending:true });
+  let { data, error } = await supabaseClient.from("point_costs").select("feature, cost, label, sort_order").order("sort_order", { ascending:true }).order("feature", { ascending:true });
+  if(error){ const r2 = await supabaseClient.from("point_costs").select("feature, cost").order("feature", { ascending:true }); data = r2.data; error = r2.error; }
   if(error){ wrap.textContent = "불러오기 실패: " + error.message; return; }
   if(!data || data.length === 0){ wrap.textContent = "설정된 항목이 없습니다."; return; }
   wrap.innerHTML = "";
@@ -379,7 +381,8 @@ async function loadPointCosts(){
     line.style.cssText = "display:flex;align-items:center;gap:10px;margin-bottom:10px;";
     const label = document.createElement("span");
     label.style.cssText = "min-width:110px;font-weight:600;color:var(--navy-900);";
-    label.textContent = pointCostFeatureLabels[row.feature] || row.feature;
+    if(row.label) pointCostFeatureLabels[row.feature] = row.label;
+    label.textContent = row.label || pointCostFeatureLabels[row.feature] || row.feature;
     line.appendChild(label);
     const input = document.createElement("input");
     input.type="number"; input.min="0"; input.value=row.cost;
@@ -664,7 +667,7 @@ async function loadPointLogs(){
     const tr = document.createElement("tr");
     const sign = log.delta > 0 ? "+" : "";
     const color = log.delta > 0 ? "#2f7d4d" : (log.delta < 0 ? "#c0392b" : "#8a94a6");
-    const REASON_KO = { history:"병력정리", coverage:"보장분석표", family_coverage:"가족보장분석", charge:"포인트 충전", admin_grant:"관리자 지급" };
+    const REASON_KO = Object.assign({ history:"병력정리", coverage:"보장분석표", family_coverage:"가족보장분석", confirm:"3종확인서", charge:"포인트 충전", admin_grant:"관리자 지급" }, (typeof pointCostFeatureLabels === "object" ? pointCostFeatureLabels : {}));
     const reasonText = REASON_KO[log.reason] || (log.reason || '');
     const deltaText = log.delta === 0 ? "사용" : (sign + log.delta);
     const note = (log.note && log.note !== "사용(차감 없음)") ? ' · ' + log.note : '';
