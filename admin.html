@@ -118,7 +118,10 @@
 <label>회원 검색 (이메일 또는 이름)</label>
 <input type="text" id="memberSearchInput" placeholder="이메일 또는 이름으로 검색">
 </div>
-<div id="onlineCount" style="font-size:13px;color:#2f7d4d;font-weight:700;margin:-4px 0 6px;">🟢 지금 접속 중 확인 중…</div>
+<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-4px 0 6px;">
+<span id="onlineCount" style="font-size:13px;color:#2f7d4d;font-weight:700;">🟢 지금 접속 중 확인 중…</span>
+<button type="button" class="btn-ghost" id="onlineOnlyBtn" style="padding:5px 12px;font-size:12.5px;">접속 중인 회원만 보기</button>
+</div>
 
 <style>
 #memberTable th,#memberTable td{white-space:nowrap;vertical-align:middle;padding:8px 12px;}
@@ -523,18 +526,35 @@ function fmtDate(iso){
 
 async function loadMembers(){
   memberCache = await adminListProfiles();
-  renderMembers(memberCache);
+  applyMemberSearch(); // 검색어·"접속 중만 보기"를 유지한 채 다시 그린다
 }
+let onlineOnly = false;   // "접속 중인 회원만 보기" 켜짐 여부
 function applyMemberSearch(){
   const q = document.getElementById("memberSearchInput").value.trim().toLowerCase();
-  const filtered = !q ? memberCache : memberCache.filter(function(p){
+  let filtered = !q ? memberCache : memberCache.filter(function(p){
     return (p.email||"").toLowerCase().includes(q) || (p.name||"").toLowerCase().includes(q) || (p.nickname||"").toLowerCase().includes(q);
   });
+  if(onlineOnly){
+    const ids = window.__wpOnlineIds || new Set();
+    filtered = filtered.filter(function(p){ return ids.has(p.id); });
+  }
   renderMembers(filtered);
+  if(onlineOnly && !filtered.length){
+    document.getElementById("memberRows").innerHTML = '<tr><td colspan="8">지금 접속 중인 회원이 없습니다.</td></tr>';
+  }
 }
+document.getElementById("onlineOnlyBtn").addEventListener("click", function(){
+  onlineOnly = !onlineOnly;
+  this.textContent = onlineOnly ? "전체 회원 보기" : "접속 중인 회원만 보기";
+  this.style.background = onlineOnly ? "#e8f6ec" : "";
+  this.style.borderColor = onlineOnly ? "#2fb344" : "";
+  this.style.color = onlineOnly ? "#1d6b33" : "";
+  applyMemberSearch();
+});
 // 접속 중 표시가 바뀌면 회원 목록의 초록불만 다시 칠한다
 window.addEventListener("wp-online-change", function(){
   const ids = window.__wpOnlineIds || new Set();
+  if(typeof onlineOnly !== "undefined" && onlineOnly && memberCache && memberCache.length) applyMemberSearch();
   document.querySelectorAll("#memberRows tr[data-uid]").forEach(function(tr){
     const dot = tr.querySelector(".on-dot"); if(!dot) return;
     const on = ids.has(tr.dataset.uid);
