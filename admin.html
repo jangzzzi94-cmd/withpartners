@@ -118,7 +118,16 @@
 <label>회원 검색 (이메일 또는 이름)</label>
 <input type="text" id="memberSearchInput" placeholder="이메일 또는 이름으로 검색">
 </div>
+<div id="onlineCount" style="font-size:13px;color:#2f7d4d;font-weight:700;margin:-4px 0 6px;">🟢 지금 접속 중 확인 중…</div>
 
+<style>
+#memberTable th,#memberTable td{white-space:nowrap;vertical-align:middle;padding:8px 12px;}
+#memberTable td.num{font-variant-numeric:tabular-nums;}
+#memberTable td .btn-ghost{padding:5px 12px;font-size:12.5px;}
+#memberTable td.st-off{color:#c0392b;font-weight:700;}
+#memberTable .on-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#d0d5dd;margin-right:7px;vertical-align:middle;}
+#memberTable .on-dot.on{background:#2fb344;box-shadow:0 0 0 3px #dcf3e1;}
+</style>
 <div style="overflow-x:auto;">
 <table class="admin-table" id="memberTable" style="min-width:900px;">
 <thead>
@@ -523,21 +532,35 @@ function applyMemberSearch(){
   });
   renderMembers(filtered);
 }
+// 접속 중 표시가 바뀌면 회원 목록의 초록불만 다시 칠한다
+window.addEventListener("wp-online-change", function(){
+  const ids = window.__wpOnlineIds || new Set();
+  document.querySelectorAll("#memberRows tr[data-uid]").forEach(function(tr){
+    const dot = tr.querySelector(".on-dot"); if(!dot) return;
+    const on = ids.has(tr.dataset.uid);
+    dot.classList.toggle("on", on);
+    dot.title = on ? "지금 접속 중" : "접속 안 함";
+  });
+  const c = document.getElementById("onlineCount");
+  if(c) c.textContent = "🟢 지금 접속 중 " + ids.size + "명";
+});
 function renderMembers(list){
   const tbody = document.getElementById("memberRows");
   if(!list || !list.length){ tbody.innerHTML = '<tr><td colspan="8">회원이 없습니다.</td></tr>'; return; }
   tbody.innerHTML = "";
   list.forEach(function(p){
     const tr = document.createElement("tr");
+    tr.dataset.uid = p.id;
     if(p.suspended) tr.style.background = "#FBF0EE";
+    const online = !!(window.__wpOnlineIds && window.__wpOnlineIds.has(p.id));
     tr.innerHTML = `
-      <td>${p.name || '-'}</td>
-      <td>${p.birth || '-'}</td>
+      <td><i class="on-dot${online ? ' on' : ''}" title="${online ? '지금 접속 중' : '접속 안 함'}"></i>${p.name || '-'}</td>
+      <td class="num">${p.birth || '-'}</td>
       <td>${p.email || ''}</td>
       <td>${p.nickname || ''}</td>
-      <td>${p.role}${p.role !== 'admin' ? ' / ' + (p.points||0).toLocaleString() + '포인트' : ''}</td>
-      <td>${fmtDate(p.created_at)}</td>
-      <td>${p.suspended ? '정지됨' : '정상'}</td>
+      <td class="num">${p.role}${p.role !== 'admin' ? ' / ' + (p.points||0).toLocaleString() + '포인트' : ''}</td>
+      <td class="num">${fmtDate(p.created_at)}</td>
+      <td class="${p.suspended ? 'st-off' : ''}">${p.suspended ? '정지됨' : '정상'}</td>
       <td></td>
     `;
     const editBtn = document.createElement("button");
