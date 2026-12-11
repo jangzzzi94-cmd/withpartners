@@ -4,6 +4,36 @@ const SUPABASE_URL = "https://qfojyatehzgmwasccpub.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_-tJjxiwEzKFENFKrqcM0nA_Nzlopgqf";
 const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+/* ---- 접속 중 표시 (Supabase Realtime Presence) ----
+   로그인한 회원이 사이트 페이지를 열어두고 있으면 "wp-online" 채널에 자기 회원 id로 접속 표시를 남긴다.
+   관리자 페이지는 이 목록을 받아 회원 목록에 초록불로 보여준다. 탭을 닫거나 로그아웃하면 자동으로 빠진다.
+   (DB에 저장하지 않고, 접속 중인 동안만 유지되는 표시다) */
+let __wpPresence = null;
+async function startOnlinePresence(){
+  try{
+    if(__wpPresence || typeof supabaseClient.channel !== "function") return;
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if(!session) return;
+    const ch = supabaseClient.channel("wp-online", { config: { presence: { key: session.user.id } } });
+    __wpPresence = ch;
+    ch.on("presence", { event: "sync" }, function(){
+      const ids = Object.keys(ch.presenceState() || {});
+      window.__wpOnlineIds = new Set(ids);
+      window.dispatchEvent(new CustomEvent("wp-online-change", { detail: ids }));
+    });
+    ch.subscribe(async function(status){
+      if(status === "SUBSCRIBED"){ try{ await ch.track({ online_at: new Date().toISOString() }); }catch(e){} }
+    });
+  }catch(e){ console.warn("접속 표시 실패", e); }
+}
+try{
+  startOnlinePresence();
+  supabaseClient.auth.onAuthStateChange(function(evt){
+    if(evt === "SIGNED_IN") startOnlinePresence();
+    if(evt === "SIGNED_OUT" && __wpPresence){ try{ supabaseClient.removeChannel(__wpPresence); }catch(e){} __wpPresence = null; }
+  });
+}catch(e){}
+
 async function requireLogin(){
   const { data: { session } } = await supabaseClient.auth.getSession();
   if(!session){
