@@ -79,7 +79,7 @@
 
 <div class="ch-wrap">
   <h1>3종확인서</h1>
-  <p class="lead">인적사항과 청약 문자 텍스트를 붙여넣으면 「확인서 생성」에 넣을 값을 항목별로 뽑아드립니다. 입력한 내용은 이 기기에만 잠시 보관되고 서버로 보내지 않으며, 7일 뒤 자동 삭제됩니다.</p>
+  <p class="lead">인적사항과 청약 문자 텍스트를 붙여넣으면 「확인서 생성」에 넣을 값을 항목별로 뽑아드립니다. 입력한 내용은 자동으로 저장되어, 폰·PC 어디서 열어도 최근 내역이 그대로 뜹니다. 내 계정에만 보이며 7일 뒤 자동 삭제됩니다.</p>
   <div class="ch-cost" id="costNotice" style="display:none;"></div>
 
   <div class="ch-block">
@@ -168,7 +168,7 @@ async function chargeConfirmOnce(){
 /* =========================================================================
    3종확인서 입력 도우미
    - 붙여넣기 -> 항목별 복사 -> 앱에 붙여넣기. 앱 칸을 자동으로 채우지는 않는다.
-   - 입력한 내용은 이 기기(localStorage)에만 7일간 저장하고 서버로 보내지 않는다.
+   - 입력한 내용은 이 기기(localStorage)와 내 계정(Supabase, 본인만 열람)에 7일간 저장해서 PC·휴대폰 어디서든 이어서 본다.
    - 구형 휴대폰 브라우저 호환: 정규식 lookbehind(뒤돌아보기) 문법 사용 금지, ES2017 이내.
    ========================================================================= */
 var CH = (function(){
@@ -476,7 +476,8 @@ var CH = (function(){
 
   // 상품명: '상품명' 바로 뒤부터 모으되, 괄호 밖에서 줄바꿈/쉼표/슬래시/글머리/다음 항목 단어를 만나면 멈춘다.
   function extractProductName(msg){
-    var m = /상품[ \t]*명[ \t]*[:：]?/.exec(msg);
+    // 보험사마다 상품명 라벨이 달라서 여러 이름을 받는다 (예: 미래에셋생명 "■ 대상계약: …")
+    var m = /(?:상품[ \t]*명|대상[ \t]*계약(?![ \t]*자)|계약[ \t]*상품[ \t]*명?|가입[ \t]*상품[ \t]*명?|보험[ \t]*상품[ \t]*명?)[ \t]*[:：]?/.exec(msg);
     if(!m) return null;
     var s = msg.slice(m.index + m[0].length).replace(/^\s+/, '');
     var depth = 0, out = '';
@@ -598,6 +599,7 @@ var CH = (function(){
 (function(){
   'use strict';
   var KEY = 'wp_confirm_helper_v1';
+  var TABLE = 'confirm_helper_drafts';
   var TTL_DAYS = 7;
   var TTL = TTL_DAYS * 24 * 60 * 60 * 1000;
 
@@ -608,12 +610,14 @@ var CH = (function(){
 
   // overrides: 인식 결과 칸을 사람이 직접 고친 값. key는 makeRow의 r.key(예: 's0:no')와
   // 같아서, 문자를 다시 붙여넣어 재해석해도(render가 다시 돌아도) 고친 값이 안 지워지고
-  // 그대로 유지된다. t1/boxes와 똑같이 이 기기(localStorage)에 저장된다.
+  // 그대로 유지된다. t1/boxes와 똑같이 이 기기(localStorage)·서버(Supabase) 양쪽에 저장된다.
   // charged: 이번 작성분으로 포인트 차감(또는 사용 기록)을 이미 했는지 -- 모두 지우기 전까지 한 번만
   var state = { t1: '', boxes: [''], copied: {}, overrides: {}, savedAt: 0, charged: false };
   var storageOk = true;
-  var timer = null, toastTimer = null;
+  var timer = null, toastTimer = null, serverTimer = null;
   var rows = []; // 이번 렌더의 항목들 [{key,label,value,copyable,seq}]
+  // 서버(Supabase) 저장 상태 -- ok: null(아직 모름) / true / false
+  var server = { ok: null, uid: null, saving: false, pending: false, dirty: false, lastAt: 0, msg: '', missing: false };
 
   /* ---- 오류 표시(원인 파악용) ---- */
   window.addEventListener('error', function(e){
@@ -664,6 +668,83 @@ var CH = (function(){
     return ap + ' ' + hh + ':' + (m < 10 ? '0' : '') + m;
   }
 
+  /* ---- 서버에 저장 (Supabase, 내 계정 한 줄) -> 폰·PC 어디서든 같은 내용 ---- */
+  function getClient(){
+    try{ return (typeof supabaseClient !== 'undefined') ? supabaseClient : null; }catch(e){ return null; }
+  }
+  function ensureUid(){
+    if(server.uid) return Promise.resolve(server.uid);
+    var c = getClient();
+    if(!c || !c.auth) return Promise.reject(new Error('로그인 정보를 확인할 수 없어요'));
+    return c.auth.getSession().then(function(r){
+      var s = r && r.data && r.data.session;
+      if(!s || !s.user) throw new Error('로그인이 필요해요');
+      server.uid = s.user.id;
+      return server.uid;
+    });
+  }
+  function isMissingTable(err){
+    var m = ((err && err.code) || '') + ' ' + ((err && err.message) || '');
+    return /42P01|PGRST205|does not exist|schema cache/i.test(m);
+  }
+  function failServer(err){
+    server.saving = false; server.ok = false; server.dirty = true;
+    server.missing = isMissingTable(err);
+    server.msg = (err && err.message) ? String(err.message).slice(0, 80) : String(err);
+    showSaveStatus();
+    return false;
+  }
+  // 저장 한 번. 성공하면 true. (저장 중에 또 바뀌면 끝난 뒤 한 번 더 저장)
+  function pushServer(){
+    if(server.saving){ server.pending = true; return Promise.resolve(false); }
+    server.saving = true; server.pending = false;
+    showSaveStatus();
+    return ensureUid().then(function(uid){
+      var c = getClient();
+      if(isEmptyState()) return c.from(TABLE).delete().eq('user_id', uid);
+      return c.from(TABLE).upsert({ user_id: uid, data: { t1: state.t1, boxes: state.boxes, copied: state.copied, overrides: state.overrides, savedAt: state.savedAt, charged: state.charged }, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+    }).then(function(res){
+      if(res && res.error) throw res.error;
+      server.saving = false; server.ok = true; server.dirty = false; server.missing = false; server.msg = ''; server.lastAt = Date.now();
+      showSaveStatus();
+      if(server.pending) pushServer();
+      return true;
+    }).catch(failServer);
+  }
+  function scheduleServerSave(){
+    server.dirty = true;
+    clearTimeout(serverTimer);
+    serverTimer = setTimeout(function(){ pushServer(); }, 1200);
+    showSaveStatus();
+  }
+  function applyRemote(d){
+    adopt(d);
+    t1.value = state.t1;
+    renderBoxes(); render(); localWrite();
+  }
+  // 서버에 있는 최근 내역을 읽어, 이 기기보다 새로우면 그걸로 바꾼다. (이 기기가 더 새로우면 서버에 올린다)
+  function pullServer(){
+    return ensureUid().then(function(uid){
+      return getClient().from(TABLE).select('data,updated_at').eq('user_id', uid).maybeSingle();
+    }).then(function(res){
+      if(res.error) throw res.error;
+      var d = res.data && res.data.data;
+      server.ok = true; server.missing = false;
+      if(d && d.savedAt && (Date.now() - d.savedAt) > TTL){
+        return getClient().from(TABLE).delete().eq('user_id', server.uid).then(function(){ d = null; return d; });
+      }
+      return d;
+    }).then(function(d){
+      if(d && d.savedAt > state.savedAt){
+        applyRemote(d); server.dirty = false; server.lastAt = Date.now(); showSaveStatus();
+      } else if(!isEmptyState() && (!d || state.savedAt > d.savedAt)){
+        return pushServer();
+      } else {
+        server.dirty = false; server.lastAt = server.lastAt || Date.now(); showSaveStatus();
+      }
+    }).catch(failServer);
+  }
+
   function save(){
     if(isEmptyState()){
       state.copied = {}; state.savedAt = 0;
@@ -671,13 +752,28 @@ var CH = (function(){
       state.savedAt = Date.now();
     }
     localWrite();
+    scheduleServerSave();
     showSaveStatus();
   }
   function showSaveStatus(){
     var cls = 'ch-save', txt = '';
-    if(isEmptyState()){ txt = ''; }
-    else if(!storageOk){ cls += ' warn'; txt = '⚠ 이 화면에서는 이 기기 저장이 안 돼요. 창을 닫으면 내용이 사라집니다.'; }
-    else if(state.savedAt){ txt = '✓ 이 기기에 저장됨 · ' + clockText(state.savedAt) + ' · ' + TTL_DAYS + '일 뒤 자동 삭제'; }
+    if(isEmptyState() && !server.saving){
+      txt = server.ok === false ? '' : '';
+    } else if(server.saving){
+      txt = '저장 중…';
+    } else if(server.ok === false){
+      cls += ' warn';
+      if(server.missing){
+        txt = '⚠ 서버 저장 준비 전이에요 — 지금은 이 기기에만 저장돼요.';
+      } else {
+        txt = '⚠ 서버 저장에 실패했어요(' + server.msg + '). ' + (storageOk ? '이 기기에는 저장됐어요. ' : '이 화면에서는 이 기기 저장도 안 돼요. ') + '「저장」 버튼으로 다시 시도하세요.';
+      }
+    } else if(server.ok === true && !server.dirty){
+      txt = '✓ 저장됨 · ' + clockText(server.lastAt || state.savedAt) + ' · 폰·PC 어디서든 열면 이어집니다 · ' + TTL_DAYS + '일 뒤 자동 삭제';
+    } else {
+      txt = '저장 대기 중…';
+      if(!storageOk){ cls += ' warn'; txt += ' (이 화면에서는 이 기기 저장이 안 돼요)'; }
+    }
     saveStatus.className = cls;
     saveStatus.textContent = txt;
   }
@@ -914,19 +1010,39 @@ var CH = (function(){
   nextBtn.addEventListener('click', function(){ var nx = nextRow(); if(nx) doCopy(nx); });
   hook(t1, function(){ state.t1 = t1.value; });
 
-  // 「저장」 버튼 -- 이 기기에 바로 저장
+  // 「저장」 버튼 -- 자동저장이 실패했을 때 확실히 저장하고 결과를 바로 알려준다.
   $('saveBtn').addEventListener('click', function(){
     if(isEmptyState()){ showToast('저장할 내용이 없어요'); return; }
+    clearTimeout(serverTimer);
     state.savedAt = Date.now();
-    localWrite(); showSaveStatus();
-    showToast(storageOk ? '이 기기에 저장되었습니다' : '이 화면에서는 저장할 수 없어요');
+    localWrite();
+    var btn = $('saveBtn'); btn.disabled = true;
+    (server.saving ? Promise.resolve(false) : pushServer()).then(function(ok){
+      btn.disabled = false;
+      if(ok) showToast('저장되었습니다');
+      else if(server.saving){ showToast('저장 중이에요. 잠시 뒤 다시 눌러주세요'); }
+      else if(server.missing) showToast('서버 저장 준비 전이에요 (이 기기에만 저장됨)');
+      else showToast('서버 저장 실패 — 이 기기에는 저장됨');
+    });
   });
+
+  // 폰·PC를 오갈 때: 다시 화면으로 돌아오면 서버의 최근 내역을 확인하고, 실패했던 저장은 다시 시도한다.
+  function refreshFromServer(){
+    var ae = document.activeElement;
+    if(ae && (ae.tagName === 'TEXTAREA')) return; // 입력 중에는 덮어쓰지 않는다
+    if(server.dirty && !server.saving){ pushServer(); return; }
+    if(!server.saving) pullServer();
+  }
+  document.addEventListener('visibilitychange', function(){ if(!document.hidden) refreshFromServer(); });
+  window.addEventListener('online', function(){ if(server.dirty) pushServer(); });
 
   loadLocal();
   t1.value = state.t1;
   renderBoxes();
   render();
   showSaveStatus();
+  pullServer(); // 서버의 최근 내역 불러오기 (더 최근이면 그 내용으로 바뀐다)
+
 })();
 </script>
 </body>
