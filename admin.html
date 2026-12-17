@@ -57,6 +57,48 @@
 </div>
 
 <div class="auth-card admin-section-card" style="max-width:100%;">
+<div class="icon" style="font-size:24px;margin-bottom:10px;">📈</div>
+<h2 style="font-size:15px;margin:0 0 6px;color:var(--navy-950);">매출 · 이용 통계</h2>
+<button type="button" class="btn-ghost" id="toggleSalesBtn">펼치기</button>
+<div id="salesSectionBody" style="display:none;margin-top:16px;">
+<style>
+#salesBody .sl-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;font-size:13px;}
+#salesBody .sl-row input[type=date],#salesBody .sl-row select{padding:7px 9px;border:1px solid var(--line);border-radius:8px;font-size:13px;}
+#salesBody .sl-chip{padding:6px 12px;font-size:12.5px;}
+#salesBody .sl-chip.on{background:#e8f6ec;border-color:#2fb344;color:#1d6b33;}
+#salesTiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px;}
+#salesTiles .tile{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff;}
+#salesTiles .tile .k{font-size:12px;color:var(--muted);}
+#salesTiles .tile .v{font-size:19px;font-weight:800;color:var(--navy-950);font-variant-numeric:tabular-nums;}
+#salesTiles .tile .s{font-size:11.5px;color:var(--muted);}
+#salesPrices{display:flex;flex-wrap:wrap;gap:10px 16px;padding:10px 12px;border:1px dashed #c9d3e3;border-radius:10px;background:#f8faff;margin-bottom:14px;font-size:13px;align-items:center;}
+#salesPrices input{width:90px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:13px;text-align:right;}
+#salesTable th,#salesTable td{white-space:nowrap;padding:7px 12px;text-align:right;font-variant-numeric:tabular-nums;}
+#salesTable th:first-child,#salesTable td:first-child{text-align:left;}
+#salesTable tr.sum td{font-weight:800;background:#f3f6fb;}
+#salesTable td.est{color:#2f4fb5;font-weight:700;}
+</style>
+<div id="salesBody">
+<div class="sl-row">
+<button type="button" class="btn-ghost sl-chip" data-range="today">오늘</button>
+<button type="button" class="btn-ghost sl-chip" data-range="7d">최근 7일</button>
+<button type="button" class="btn-ghost sl-chip on" data-range="month">이번 달</button>
+<button type="button" class="btn-ghost sl-chip" data-range="lastmonth">지난달</button>
+<button type="button" class="btn-ghost sl-chip" data-range="year">올해</button>
+<span style="color:var(--muted);">직접:</span>
+<input type="date" id="salesFrom"> ~ <input type="date" id="salesTo">
+<select id="salesGroup"><option value="day">일별</option><option value="month">월별</option></select>
+<button type="button" class="btn-primary" id="salesRunBtn" style="padding:7px 14px;font-size:13px;width:auto;">조회</button>
+</div>
+<div id="salesPrices"></div>
+<div id="salesTiles"></div>
+<div style="overflow-x:auto;"><table class="admin-table" id="salesTable"><tbody><tr><td>조회를 눌러주세요.</td></tr></tbody></table></div>
+<div id="salesNote" style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.6;"></div>
+</div>
+</div>
+</div>
+
+<div class="auth-card admin-section-card" style="max-width:100%;">
 <div class="icon" style="font-size:24px;margin-bottom:10px;">💰</div>
 <h2 style="font-size:15px;margin:0 0 6px;color:var(--navy-950);">포인트 지급/사용 로그</h2>
 <button type="button" class="btn-ghost" id="togglePointLogBtn">펼치기</button>
@@ -183,6 +225,7 @@ function wireCollapsibleSection(btnId, bodyId){
 }
 wireCollapsibleSection("toggleStyleSectionBtn", "styleSectionBody");
 wireCollapsibleSection("togglePointLogBtn", "pointLogSectionBody");
+wireCollapsibleSection("toggleSalesBtn", "salesSectionBody");
 wireCollapsibleSection("toggleSiteRulesSectionBtn", "siteRulesSectionBody");
 wireCollapsibleSection("toggleGuideSectionBtn", "guideSectionBody");
 
@@ -730,6 +773,106 @@ async function loadPointLogs(){
     tbody.appendChild(tr);
   });
 }
+
+
+/* ============================ 매출 · 이용 통계 ============================
+   point_logs 에서 기능 사용 기록(병력정리·보장분석표 등)을 기간별·항목별로 센다.
+   - 이용 횟수: 차감된 사용 + 무료 사용(0포인트 기록) 모두
+   - 실제 매출: 실제로 차감된 포인트 합 (1포인트 = 1원)
+   - 예상 매출: 이용 횟수 × "가정 단가" (무료 기간이 끝나고 그 단가를 받았다면)            */
+(function(){
+  const $ = id=>document.getElementById(id);
+  const pad = n=>String(n).padStart(2,"0");
+  const ymd = d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  const won = n=>Number(n||0).toLocaleString();
+  const DEFAULT_PRICE = { history:1000, coverage:3000, family_coverage:1000, confirm:500 };
+  let features = [], simPrice = {}, lastRows = null, loaded = false;
+  try{ simPrice = JSON.parse(localStorage.getItem("wp_sales_sim_price") || "{}") || {}; }catch(e){ simPrice = {}; }
+
+  function setRange(kind){
+    const now = new Date(); let a = new Date(now), b = new Date(now);
+    if(kind === "7d"){ a.setDate(a.getDate()-6); }
+    else if(kind === "month"){ a = new Date(now.getFullYear(), now.getMonth(), 1); }
+    else if(kind === "lastmonth"){ a = new Date(now.getFullYear(), now.getMonth()-1, 1); b = new Date(now.getFullYear(), now.getMonth(), 0); }
+    else if(kind === "year"){ a = new Date(now.getFullYear(), 0, 1); }
+    $("salesFrom").value = ymd(a); $("salesTo").value = ymd(b);
+    $("salesGroup").value = (kind === "year") ? "month" : "day";
+    document.querySelectorAll("#salesBody .sl-chip").forEach(c=>c.classList.toggle("on", c.dataset.range === kind));
+  }
+  async function loadFeatures(){
+    let { data, error } = await supabaseClient.from("point_costs").select("feature, cost, label, sort_order").order("sort_order", { ascending:true });
+    if(error){ const r2 = await supabaseClient.from("point_costs").select("feature, cost"); data = r2.data || []; }
+    features = (data||[]).map(r=>({ key:r.feature, label:r.label || (typeof pointCostFeatureLabels==="object" && pointCostFeatureLabels[r.feature]) || r.feature, cost:Number(r.cost||0) }));
+    features.forEach(f=>{ if(simPrice[f.key] == null) simPrice[f.key] = f.cost > 0 ? f.cost : (DEFAULT_PRICE[f.key] || 0); });
+    const wrap = $("salesPrices");
+    wrap.innerHTML = '<b style="color:#2f4fb5;">예상 매출 계산용 가정 단가</b>' + features.map(f=>`<label>${f.label} <input type="number" min="0" step="100" data-f="${f.key}" value="${simPrice[f.key]}"> 원</label>`).join("") + '<span style="color:var(--muted);font-size:12px;">(지금 실제 단가: ' + features.map(f=>f.label+" "+won(f.cost)).join(" · ") + ')</span>';
+    wrap.querySelectorAll("input").forEach(inp=>inp.addEventListener("input", ()=>{
+      simPrice[inp.dataset.f] = Math.max(0, parseInt(inp.value,10) || 0);
+      try{ localStorage.setItem("wp_sales_sim_price", JSON.stringify(simPrice)); }catch(e){}
+      if(lastRows) render(lastRows);
+    }));
+  }
+  async function fetchLogs(fromIso, toIso){
+    const keys = features.map(f=>f.key).concat(["charge"]);
+    let all = [], from = 0;
+    for(;;){
+      const { data, error } = await supabaseClient.from("point_logs").select("reason, delta, created_at, user_id")
+        .in("reason", keys).gte("created_at", fromIso).lt("created_at", toIso).order("created_at", { ascending:true }).range(from, from+999);
+      if(error) throw error;
+      all = all.concat(data||[]);
+      if(!data || data.length < 1000) break;
+      from += 1000;
+    }
+    return all;
+  }
+  function render(rows){
+    const group = $("salesGroup").value;
+    const keyOf = iso=>{ const d = new Date(iso); return group === "month" ? `${d.getFullYear()}-${pad(d.getMonth()+1)}` : ymd(d); };
+    const per = new Map(); const users = new Set();
+    const blank = ()=>{ const o = { cnt:{}, paid:0, charge:0 }; features.forEach(f=>o.cnt[f.key]=0); return o; };
+    const tot = blank();
+    rows.forEach(r=>{
+      const k = keyOf(r.created_at); if(!per.has(k)) per.set(k, blank());
+      const o = per.get(k);
+      if(r.reason === "charge"){ if(r.delta > 0){ o.charge += r.delta; tot.charge += r.delta; } return; }
+      if(o.cnt[r.reason] == null) return;
+      o.cnt[r.reason]++; tot.cnt[r.reason]++; users.add(r.user_id);
+      if(r.delta < 0){ o.paid += -r.delta; tot.paid += -r.delta; }
+    });
+    const est = o=>features.reduce((s,f)=>s + o.cnt[f.key] * (simPrice[f.key]||0), 0);
+    const total = o=>features.reduce((s,f)=>s + o.cnt[f.key], 0);
+    const days = Math.max(1, Math.round((new Date($("salesTo").value) - new Date($("salesFrom").value)) / 86400000) + 1);
+    $("salesTiles").innerHTML =
+      `<div class="tile"><div class="k">총 이용 횟수</div><div class="v">${won(total(tot))}회</div><div class="s">이용 회원 ${users.size}명 · 하루 평균 ${(total(tot)/days).toFixed(1)}회</div></div>` +
+      `<div class="tile"><div class="k">실제 매출 (차감된 포인트)</div><div class="v">${won(tot.paid)}원</div><div class="s">하루 평균 ${won(Math.round(tot.paid/days))}원</div></div>` +
+      `<div class="tile"><div class="k">예상 매출 (가정 단가 적용)</div><div class="v" style="color:#2f4fb5;">${won(est(tot))}원</div><div class="s">하루 평균 ${won(Math.round(est(tot)/days))}원 · 30일 환산 ${won(Math.round(est(tot)/days*30))}원</div></div>` +
+      `<div class="tile"><div class="k">포인트 충전 (지급된 포인트)</div><div class="v">${won(tot.charge)}P</div><div class="s">보너스 포함 · 결제 금액과 다를 수 있음</div></div>`;
+    let h = "<thead><tr><th>" + (group === "month" ? "월" : "날짜") + "</th>" + features.map(f=>`<th>${f.label}</th>`).join("") + "<th>합계(회)</th><th>실제 매출(원)</th><th>예상 매출(원)</th></tr></thead><tbody>";
+    const line = (name, o, cls)=>`<tr class="${cls||""}"><td>${name}</td>` + features.map(f=>`<td>${o.cnt[f.key] ? won(o.cnt[f.key]) : "-"}</td>`).join("") + `<td>${won(total(o))}</td><td>${won(o.paid)}</td><td class="est">${won(est(o))}</td></tr>`;
+    h += line("합계", tot, "sum");
+    Array.from(per.keys()).sort().reverse().forEach(k=>{ const o = per.get(k); if(total(o) || o.paid) h += line(k, o); });
+    if(!total(tot)) h += `<tr><td colspan="${features.length+4}" style="text-align:center;">이 기간에 이용 기록이 없습니다.</td></tr>`;
+    $("salesTable").innerHTML = h + "</tbody>";
+    $("salesNote").innerHTML = "· 이용 횟수는 포인트가 차감된 사용과 무료 사용(0포인트 기록)을 모두 셉니다. 관리자 본인 사용은 기록되지 않아 빠져 있습니다.<br>· 무료 사용 기록은 병력정리 2026-12-10, 3종확인서 2026-12-11부터 남기 시작했습니다. 그 이전의 무료 사용은 집계되지 않습니다.<br>· 예상 매출 = 이용 횟수 × 위의 가정 단가 (1포인트 = 1원). 유료가 되면 이용이 줄 수 있어 실제 매출은 이보다 적을 수 있습니다.";
+  }
+  async function run(){
+    const btn = $("salesRunBtn"); btn.disabled = true; btn.textContent = "조회 중…";
+    try{
+      if(!loaded){ await loadFeatures(); loaded = true; }
+      const a = new Date($("salesFrom").value + "T00:00:00"), b = new Date($("salesTo").value + "T00:00:00"); b.setDate(b.getDate()+1);
+      if(isNaN(a) || isNaN(b) || a >= b){ alert("기간을 확인해주세요."); return; }
+      lastRows = await fetchLogs(a.toISOString(), b.toISOString());
+      render(lastRows);
+    }catch(e){ console.error(e); $("salesTable").innerHTML = "<tbody><tr><td>불러오기 실패: " + (e.message||e) + "</td></tr></tbody>"; }
+    finally{ btn.disabled = false; btn.textContent = "조회"; }
+  }
+  document.querySelectorAll("#salesBody .sl-chip").forEach(c=>c.addEventListener("click", ()=>{ setRange(c.dataset.range); run(); }));
+  $("salesRunBtn").addEventListener("click", ()=>{ document.querySelectorAll("#salesBody .sl-chip").forEach(c=>c.classList.remove("on")); run(); });
+  $("salesGroup").addEventListener("change", ()=>{ if(lastRows) render(lastRows); });
+  setRange("month");
+  // 펼칠 때 처음 한 번 자동 조회
+  $("toggleSalesBtn").addEventListener("click", ()=>{ if(!lastRows) run(); });
+})();
 
 document.getElementById("logoutLink").addEventListener("click", async (e)=>{
   e.preventDefault();
