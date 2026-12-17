@@ -161,6 +161,7 @@
 <input type="text" id="memberSearchInput" placeholder="이메일 또는 이름으로 검색">
 </div>
 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:-4px 0 6px;">
+<span id="memberTotal" style="font-size:13px;color:var(--navy-900);font-weight:700;">👥 총 회원 -명</span>
 <span id="onlineCount" style="font-size:13px;color:#2f7d4d;font-weight:700;">🟢 지금 접속 중 확인 중…</span>
 <button type="button" class="btn-ghost" id="onlineOnlyBtn" style="padding:5px 12px;font-size:12.5px;">접속 중인 회원만 보기</button>
 </div>
@@ -590,6 +591,11 @@ async function loadMembers(){
     }
   }catch(e){ console.warn("인증 정보 불러오기 실패", e); }
   memberCache = profiles;
+  try{
+    const unc = profiles.filter(function(p){ return p.unconfirmed; }).length;
+    const sus = profiles.filter(function(p){ return p.suspended; }).length;
+    document.getElementById("memberTotal").textContent = "👥 총 회원 " + profiles.length.toLocaleString() + "명" + ((unc || sus) ? " (" + [unc ? "미인증 " + unc : "", sus ? "정지 " + sus : ""].filter(Boolean).join(" · ") + ")" : "");
+  }catch(e){}
   applyMemberSearch(); // 검색어·"접속 중만 보기"를 유지한 채 다시 그린다
 }
 // 가입일: 날짜 + 시:분:초 (한국 시간)
