@@ -47,6 +47,12 @@
 <p>가족 구성원별 보장분석표를 모아 하나의 통합 리포트로 비교하고, PDF로 저장합니다.</p>
 <span class="badge-soon" id="familyCoverageBadge" style="display:none"></span>
 </a>
+<a href="coverage-view.html" class="feature-card">
+<div class="icon">🔎</div>
+<h3>보장 한눈에 보기</h3>
+<p>보장분석 PDF(상품별 가입담보상세)를 올리면 보장현황·가입현황·진단을 한눈에 보는 화면으로 정리해 줍니다.</p>
+<span class="badge-soon" id="coverageViewBadge" style="display:none"></span>
+</a>
 <a href="confirm-helper.html" class="feature-card">
 <div class="icon">✅</div>
 <h3>3종확인서</h3>
@@ -104,6 +110,8 @@
     document.getElementById('coverageBadge').style.display = 'inline-block';
     document.getElementById('familyCoverageBadge').textContent = costBadge(costs.family_coverage);
     document.getElementById('familyCoverageBadge').style.display = 'inline-block';
+    document.getElementById('coverageViewBadge').textContent = costBadge(costs.coverage_view || 0);
+    document.getElementById('coverageViewBadge').style.display = 'inline-block';
     document.getElementById('confirmBadge').textContent = costBadge(costs.confirm || 0);
     document.getElementById('confirmBadge').style.display = 'inline-block';
   }
