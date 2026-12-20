@@ -188,6 +188,21 @@ button.ccard:hover{border-color:var(--muted);}
 .dlg-h .x{margin-left:auto;border:0;background:none;color:#fff;font-size:20px;line-height:1;padding:2px 6px;}
 .dlg-b{padding:16px 18px 18px;overflow:auto;flex:1;min-height:0;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
 html.ovl-lock,html.ovl-lock body{overflow:hidden;}
+/* ---- 움직임: 누르면 살짝 눌리고, 화면은 방향대로 들어오고, 창은 누른 자리에서 펼쳐진다 ---- */
+.side-btn,.chip,.tab,.tile,.ccard,.mini,.side-set,.seg button,.pw-btns button,.subtabs button{transition:transform .16s cubic-bezier(.3,.7,.4,1.5),background-color .15s,border-color .15s,color .15s,box-shadow .15s;}
+.side-btn:active,.chip:active,.tab:active,.tile:active,.mini:active,.seg button:active,.pw-btns button:active{transform:scale(.95);}
+.ccard:active{transform:scale(.985);}
+.tile:hover,button.ccard:hover{box-shadow:0 6px 16px rgba(20,24,32,.10);}
+@keyframes vInR{from{opacity:0;transform:translateX(22px);}to{opacity:1;transform:none;}}
+@keyframes vInL{from{opacity:0;transform:translateX(-22px);}to{opacity:1;transform:none;}}
+.view.in-r{animation:vInR .26s ease both;} .view.in-l{animation:vInL .26s ease both;}
+@keyframes ovlIn{from{opacity:0;}to{opacity:1;}}
+@keyframes dlgIn{from{opacity:0;transform:scale(.55);}to{opacity:1;transform:none;}}
+.ovl.pop{animation:ovlIn .18s ease both;} .ovl.pop .dlg,.pw-ovl .pw-dlg{animation:dlgIn .26s cubic-bezier(.2,.85,.3,1) both;}
+@keyframes bodyIn{from{opacity:0;transform:translateY(-6px);}to{opacity:1;transform:none;}}
+.item[open] > .ibody{animation:bodyIn .2s ease both;}
+.flip{transition:transform .32s cubic-bezier(.2,.8,.3,1);}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;}}
 .pw-ovl{z-index:70;padding:16px!important;}
 .pw-dlg{background:var(--surface);border-radius:14px;border:1px solid var(--line);width:min(380px,100%);padding:22px 22px 18px;display:flex;flex-direction:column;gap:8px;}
 .pw-dlg b{font-size:16px;color:var(--ink);} .pw-dlg p{margin:0;font-size:13px;color:var(--muted);line-height:1.6;}
@@ -811,6 +826,14 @@ function render(){
   $("stPrem").innerHTML = `${comma(A.monthly)}<small>원</small>`;
   $("pNone").textContent = A.cnt.none; $("pLack").textContent = A.cnt.lack; $("pOk").textContent = A.cnt.ok;
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("on", b.dataset.view === S.view));
+  { // 탭을 옮기면 그 방향에서 화면이 들어온다(오른쪽 탭 = 오른쪽에서, 뒤로 = 왼쪽에서)
+    const ord = ["status", "contracts", "diag/diag", "diag/detail", "settings"], key = S.view === "diag" ? "diag/" + S.sub : S.view;
+    if(render.lastKey && render.lastKey !== key){
+      const v = $("view"); v.classList.remove("in-r", "in-l"); void v.offsetWidth;
+      v.classList.add(ord.indexOf(key) >= ord.indexOf(render.lastKey) ? "in-r" : "in-l");
+    }
+    render.lastKey = key;
+  }
   $("view").innerHTML = S.view === "status" ? viewStatus(A) : S.view === "contracts" ? viewContracts(A) : S.view === "settings" ? viewSettings(A) : viewDiag(A);
 }
 function donut(pct){
@@ -954,6 +977,12 @@ function openContract(id, kind){
     <div class="tblw"><table><thead><tr><th>보장구분</th><th>보장명</th><th class="r">보장금액</th></tr></thead><tbody>` +
     (lines.map(l => `<tr><td>${esc(l.normName)}</td><td>${esc(l.rawName)}</td><td class="r num">${fmtMan(l.man)}</td></tr>`).join("") ||
       `<tr><td colspan="3" class="empty">${kind}형 담보가 없습니다.</td></tr>`) + `</tbody></table></div></div></div>`;
+  if($("ovl").hidden){ // 새로 열 때만: 누른 카드 자리에서 펼쳐진다
+    $("ovl").classList.remove("pop"); void $("ovl").offsetWidth; $("ovl").classList.add("pop");
+    $("ovl").hidden = false;
+    const d = $("ovl").querySelector(".dlg"), r = d.getBoundingClientRect();
+    if(lastTap) d.style.transformOrigin = (lastTap.x - r.left) + "px " + (lastTap.y - r.top) + "px";
+  }
   $("ovl").hidden = false; document.documentElement.classList.add("ovl-lock");
 }
 function closeOvl(){ S.dlg = null; $("ovl").hidden = true; $("ovl").innerHTML = ""; document.documentElement.classList.remove("ovl-lock"); }
@@ -1009,7 +1038,7 @@ async function loadFile(f){
     if(data.tables.length && typeof wpChargeOnce === "function" && !(await wpChargeOnce())){ $("log").textContent = ""; return; }
     if(!data.tables.length){ $("log").textContent = "이 PDF에서 상품표를 찾지 못했습니다. 보장분석표에 올리는 \"상품별 가입담보상세\" PDF가 맞는지 확인해 주세요."; return; }
     S.A = analyze(data); S.view = "status"; S.cat = "all"; render();
-    saveLast(data, f.name); histSync();
+    saveLast(data, f.name); histSync(); countUp();
     const n = data.tables.reduce((s, t) => s + t.dataLines.length, 0);
     const inf = S.A.contracts.reduce((a, c) => a + c.lines.filter(l => l.inferred && l.man).length, 0);
     $("log").textContent = `${f.name}\n상품 ${data.tables.length}개 · 담보 ${n}줄${data.lapsed.length ? " · 실효/해지 " + data.lapsed.length + "건" : ""}을 읽었습니다.`;
@@ -1027,7 +1056,7 @@ async function restoreLast(){
   try{ const uid = await cfgUid(); if(!uid || S.A) return;
     const j = JSON.parse(localStorage.getItem(LAST_KEY + uid) || "null");
     if(!j || !j.data || !Array.isArray(j.data.tables) || !j.data.tables.length) return;
-    S.A = analyze(j.data); render();
+    S.A = analyze(j.data); render(); countUp();
     const d = new Date(j.at || Date.now());
     $("log").textContent = `${j.name || ""}\n${d.getMonth() + 1}월 ${d.getDate()}일에 올린 내용입니다.`;
   }catch(e){}
@@ -1056,6 +1085,37 @@ window.addEventListener("popstate", e => {
   }finally{ histBusy = false; }
 });
 ["click", "change", "keydown"].forEach(t => document.addEventListener(t, () => setTimeout(histSync, 0)));
+
+/* ===== 움직임 보조: 누른 자리 기억, 숫자 차오르기, 정렬 때 카드가 제자리로 이동 ===== */
+var lastTap = null;
+const noMotion = () => window.matchMedia && matchMedia("(prefers-reduced-motion:reduce)").matches;
+document.addEventListener("pointerdown", e => { lastTap = { x: e.clientX, y: e.clientY }; }, true);
+function countUp(){
+  if(noMotion()) return;
+  ["stCnt", "stLapse", "stPrem", "pNone", "pLack", "pOk"].forEach(id => {
+    const node = $(id).firstChild; if(!node || node.nodeType !== 3) return;
+    const to = Number(String(node.nodeValue).replace(/,/g, "")); if(!isFinite(to) || to <= 0) return;
+    const t0 = performance.now(), dur = 600;
+    (function step(now){
+      const p = Math.min(1, (now - t0) / dur), v = Math.round(to * (1 - Math.pow(1 - p, 3)));
+      node.nodeValue = comma(v);
+      if(p < 1 && node.parentNode) requestAnimationFrame(step); else node.nodeValue = comma(to);
+    })(t0);
+  });
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("[data-csort]"); if(!b || noMotion()) return;
+  const before = {}; document.querySelectorAll("#view [data-contract]").forEach(el => { before[el.dataset.contract] = el.getBoundingClientRect().top; });
+  setTimeout(() => {
+    document.querySelectorAll("#view [data-contract]").forEach(el => {
+      const was = before[el.dataset.contract]; if(was == null) return;
+      const dy = was - el.getBoundingClientRect().top; if(!dy) return;
+      el.classList.remove("flip"); el.style.transform = "translateY(" + dy + "px)"; void el.offsetWidth;
+      el.classList.add("flip"); el.style.transform = "";
+      el.addEventListener("transitionend", () => el.classList.remove("flip"), { once: true });
+    });
+  }, 0);
+}, true);
 
 render();
 try{ const st0 = histSnap(); history.replaceState(st0, ""); histKey = histKeyOf(st0); }catch(e){}

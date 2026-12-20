@@ -10,6 +10,16 @@
 .card-grid{grid-template-columns:1fr 1fr 1fr;}
 @media (max-width:900px){.card-grid{grid-template-columns:1fr 1fr;}}
 @media (max-width:640px){.card-grid{grid-template-columns:1fr;}}
+/* 움직임: 카드가 차례로 떠오르고, 마우스 올린 자리가 은은하게 밝아지고, 누르면 살짝 눌린다 */
+.feature-card{position:relative;overflow:hidden;transition:transform .18s cubic-bezier(.3,.7,.4,1.4),box-shadow .18s,border-color .18s;animation:cardIn .4s ease both;}
+.feature-card:nth-child(2){animation-delay:.05s;} .feature-card:nth-child(3){animation-delay:.1s;} .feature-card:nth-child(4){animation-delay:.15s;} .feature-card:nth-child(5){animation-delay:.2s;} .feature-card:nth-child(6){animation-delay:.25s;}
+@keyframes cardIn{from{opacity:0;transform:translateY(12px);}to{opacity:1;transform:none;}}
+.feature-card::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(220px circle at var(--mx,50%) var(--my,50%),rgba(43,81,144,.10),transparent 70%);}
+.feature-card:hover::before{opacity:1;}
+.feature-card:active{transform:scale(.975);}
+.btn-ghost{transition:transform .15s cubic-bezier(.3,.7,.4,1.4),border-color .15s,color .15s;}
+.btn-ghost:active{transform:scale(.95);}
+@media (prefers-reduced-motion:reduce){.feature-card,.btn-ghost{animation:none!important;transition:none!important;}}
 </style>
 </head>
 <body>
@@ -249,6 +259,11 @@ document.getElementById('logoutLink').addEventListener('click', async (e)=>{
   else boot();
   setTimeout(addBanner, 1200);
 })();
+</script>
+<script>
+document.querySelectorAll(".feature-card").forEach(function(c){
+  c.addEventListener("pointermove", function(e){ var r = c.getBoundingClientRect(); c.style.setProperty("--mx", (e.clientX - r.left) + "px"); c.style.setProperty("--my", (e.clientY - r.top) + "px"); });
+});
 </script>
 </body>
 </html>
