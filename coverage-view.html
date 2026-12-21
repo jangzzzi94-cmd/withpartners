@@ -187,6 +187,9 @@ body.sorting{user-select:none;-webkit-user-select:none;cursor:grabbing;}
 .amts{display:flex;justify-content:space-between;font-size:13.5px;padding:9px 14px;margin:0 -14px;background:var(--soft);flex-wrap:wrap;gap:4px 16px;}
 .amts b{font-size:14.5px;}
 .src{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:8px 0;border-top:1px solid var(--line);font-size:13px;}
+button.src{width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);font:inherit;color:inherit;cursor:pointer;border-radius:0;margin:0 -8px;padding-left:8px;padding-right:8px;width:calc(100% + 16px);transition:background-color .15s;}
+button.src:hover{background:var(--soft);} button.src:active{background:var(--none-bg);}
+button.src:focus-visible{outline:2px solid var(--gold);outline-offset:-2px;}
 .src .raw{color:var(--muted);text-align:right;font-size:12.5px;overflow-wrap:anywhere;}
 .src .amt{color:var(--lack);font-weight:800;text-align:right;}
 .empty{color:var(--muted);font-size:13px;padding:10px 0;}
@@ -960,8 +963,8 @@ function itemHTML(it){
       <div class="ibody">` + it.src.map(s => `<div class="src"><div>${insHTML(s.c.h.insurer, false)}<div>${esc(s.c.h.productName)}</div></div>
       <div><div class="raw">${esc(s.l.rawName)}</div><div class="amt num">${fmtMan(s.l.man)}</div></div></div>`).join("") + `</div></details>`;
   }
-  const src = it.src.map(s => `<div class="src"><div>${insHTML(s.c.h.insurer, false)}<div>${esc(s.c.h.productName)}</div></div>
-    <div><div class="raw">${s.l.inferred ? '<span class="badge guess">추정</span>' : ""}${esc(s.l.rawName)}</div><div class="amt num">${fmtMan(s.l.man)}</div></div></div>`).join("");
+  const src = it.src.map(s => `<button type="button" class="src" data-contract="${s.c.id}" data-ckind="${s.l.kind === "실손" ? "실손" : "정액"}" title="이 상품의 보장상세내역 보기"><div>${insHTML(s.c.h.insurer, false)}<div>${esc(s.c.h.productName)}</div></div>
+    <div><div class="raw">${s.l.inferred ? '<span class="badge guess">추정</span>' : ""}${esc(s.l.rawName)}</div><div class="amt num">${fmtMan(s.l.man)}</div></div></button>`).join("");
   return `<details class="item"${S.openAll ? " open" : ""}><summary><span class="nm">${esc(d.name)}</span>
     ${it.status !== "ok" ? `<span class="short num">부족금액 : ${fmtMan(it.short)}</span>` : ""}<span class="badge ${it.status}">${ST[it.status]}</span></summary>
     <div class="ibody"><div class="amts"><span>권장금액 : <b class="num">${fmtMan(it.rec)}</b>${WP_SHARE ? "" : CFG.rec[d.k] != null ? " (직접 설정)" : d.guess ? " (임시값)" : ""}</span><span>가입금액 : <b class="num">${fmtMan(it.have)}</b>${d.agg === "max" && it.src.length > 1 ? " (가장 큰 종 기준)" : ""}</span></div>
@@ -1038,7 +1041,7 @@ document.addEventListener("click", e => {
   else if(t.dataset.sub){ S.sub = t.dataset.sub; render(); }
   else if(t.dataset.cat){ S.sub = "detail"; S.cat = t.dataset.cat; S.onlyGap = false; render(); }
   else if(t.dataset.chip){ S.cat = t.dataset.chip; render(); }
-  else if(t.dataset.contract){ openContract(Number(t.dataset.contract)); }
+  else if(t.dataset.contract){ openContract(Number(t.dataset.contract), t.dataset.ckind); }
   else if(t.dataset.csort){ const k = t.dataset.csort, c = S.csort || {}; S.csort = c.k === k ? (c.dir > 0 ? { k, dir: -1 } : { k: "", dir: 1 }) : { k, dir: 1 }; render(); }
   else if(t.dataset.kind){ openContract(Number(t.dataset.id), t.dataset.kind); }
   else if(t.dataset.act === "close"){ closeOvl(); }
