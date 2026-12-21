@@ -281,6 +281,8 @@ document.querySelectorAll(".feature-card").forEach(function(c){
     wrap.innerHTML = "";
     var used = {};
     cfg.groups.forEach(function(g){
+      // 포인트 충전은 카드로 만들지 않는다(위쪽 "사용방법 보기" 옆 작은 버튼으로 둔다)
+      g = { name: g.name, items: g.items.filter(function(k){ return k !== "charge"; }) };
       if(!g.items.length) return;
       var h = document.createElement("h2"); h.className = "grp-title"; h.textContent = g.name; wrap.appendChild(h);
       var gr = document.createElement("div"); gr.className = "card-grid"; wrap.appendChild(gr);
@@ -298,8 +300,6 @@ document.querySelectorAll(".feature-card").forEach(function(c){
         c.style.animation = "none"; used[it.href] = 1; gr.appendChild(c);
       });
     });
-    // 포인트 충전이 카드로 나오면 위쪽의 같은 버튼은 숨긴다
-    var top = document.querySelector('.dash-wrap a.btn-ghost[href="charge.html"]'); if(top) top.style.display = used["charge.html"] ? "none" : "";
   }
   window.addEventListener("wp-menu-change", function(e){ group(e.detail); });
   if(window.wpMenuCached) group(window.wpMenuCached());
