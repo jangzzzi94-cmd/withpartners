@@ -19,6 +19,6 @@ module.exports = async (req, res) => {
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.setHeader("Cache-Control", "no-store");
   res.status(200).send(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title>
-<meta property="og:title" content="${title}"><meta property="og:description" content="가입하신 보험의 보장 내용을 한눈에 확인하세요."><meta property="og:type" content="website"><meta property="og:site_name" content="With Partner">
+<meta property="og:title" content="${title}"><meta property="og:description" content="가입하신 보험의 보장 내용을 한눈에 확인하세요."><meta property="og:type" content="website"><meta property="og:site_name" content="With Partner"><meta property="og:image" content="https://www.withpt.co.kr/assets/og-afg.png"><meta property="og:image:width" content="800"><meta property="og:image:height" content="400">
 <meta name="robots" content="noindex,nofollow"><meta http-equiv="refresh" content="0;url=${dest}"><script>location.replace(${JSON.stringify(dest)});</script></head><body></body></html>`);
 };
