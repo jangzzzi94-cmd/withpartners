@@ -7,6 +7,7 @@
 <meta name="theme-color" content="#2d3038">
 <meta name="robots" content="noindex">
 <meta property="og:title" content="보장 한눈에 보기">
+<meta property="og:image" content="https://www.withpt.co.kr/assets/og-afg.png">
 <meta property="og:description" content="가입하신 보험의 보장 내용을 한눈에 확인하세요.">
 <!--
   보장분석 기능 (단독 파일) -- 이 파일 하나로 동작한다. 서버·DB·로그인 연결 없음.
@@ -136,7 +137,13 @@ button.ccard:hover{border-color:var(--muted);}
 .set-h{font-size:17px;margin:0;}
 .mini{border:1px solid var(--line);background:var(--surface);border-radius:6px;font-size:11.5px;font-weight:500;color:var(--muted);padding:2px 8px;margin-left:6px;}
 .set-list{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface);}
-.set-row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(110px,auto);align-items:center;gap:6px 14px;padding:9px 12px;border-top:1px solid var(--line);}
+.set-grip{display:flex;flex-direction:column;justify-content:center;gap:3px;width:30px;height:34px;padding:0 7px;margin:-6px 0 -6px -6px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:6px;}
+.set-grip i{display:block;height:2px;border-radius:2px;background:var(--muted);opacity:.7;}
+.set-grip:hover{background:var(--soft);} .set-grip:hover i{opacity:1;}
+.set-row.drag{background:var(--surface);box-shadow:0 8px 22px rgba(20,24,32,.20);position:relative;z-index:5;border-radius:8px;border-top-color:transparent;}
+.set-row.drag .set-grip{cursor:grabbing;}
+body.sorting{user-select:none;-webkit-user-select:none;cursor:grabbing;}
+.set-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(110px,auto);align-items:center;gap:6px 14px;padding:9px 12px;border-top:1px solid var(--line);}
 .set-row:first-child{border-top:0;}
 .set-row.off .set-on span,.set-row.off .set-rec,.set-row.off .set-view{opacity:.45;}
 .set-on{display:flex;align-items:center;gap:8px;font-weight:600;min-width:0;}
@@ -261,7 +268,7 @@ td.r,th.r{text-align:right;white-space:nowrap;}
   .crow{grid-template-columns:1fr;} .cright{text-align:left;}
   .ccard{grid-template-columns:1fr;} .cc-r{border-left:0;border-top:1px solid var(--line);}
   .cright b{display:inline;margin-right:8px;}
-  .set-row{grid-template-columns:1fr;} .set-view{text-align:left;}
+  .set-row{grid-template-columns:auto minmax(0,1fr);} .set-rec,.set-view{grid-column:2;} .set-view{text-align:left;}
 }
 /* ---- 왼쪽 패널 맨 위 "홈으로" + 맨 아래 작은 메뉴 ---- */
 .side-home{display:flex;align-items:center;gap:8px;color:var(--side-ink);text-decoration:none;font-weight:800;font-size:16px;}
@@ -668,18 +675,28 @@ async function readPdf(file){
 
 /* ===================== 설정 (담보별 표시 여부 · 권장금액) — 이 브라우저에만 저장 ===================== */
 const CFG_KEY = "covview_cfg_v1";
-let CFG = { hide: {}, rec: {} };
-try{ const j = JSON.parse(localStorage.getItem(CFG_KEY) || "null"); if(j && typeof j === "object") CFG = { hide: j.hide || {}, rec: j.rec || {} }; }catch(e){}
+let CFG = { hide: {}, rec: {}, order: {} };
+// 담보 표시 순서: 회원이 설정에서 끌어서 바꾼 순서(CFG.order)가 있으면 그것, 없으면 아래 기본 순서.
+// (CATS 의 items 배열 순서는 분류 규칙이 쓰므로 건드리지 않고, 화면에 보일 때만 이 순서로 정렬한다)
+const DEF_ORDER = { cancer: ["ca_gen", "ca_small", "ca_total"], surgery: ["sg_dis", "sg_inj", "sg_cancer", "sg_jong_dis", "sg_jong_inj", "sg_brain", "sg_heart"] };
+function normCfg(j){ j = j || {}; return { hide: j.hide || {}, rec: j.rec || {}, order: (j.order && typeof j.order === "object") ? j.order : {} }; }
+function itemsOf(c){
+  const base = CATS[c].items, ord = (CFG.order && Array.isArray(CFG.order[c]) && CFG.order[c]) || DEF_ORDER[c];
+  if(!ord) return base;
+  const pos = k => { const i = ord.indexOf(k); return i >= 0 ? i : 1000 + base.findIndex(d => d.k === k); };
+  return base.slice().sort((a, b) => pos(a.k) - pos(b.k));
+}
+try{ const j = JSON.parse(localStorage.getItem(CFG_KEY) || "null"); if(j && typeof j === "object") CFG = normCfg(j); }catch(e){}
 function saveCfg(){ try{ localStorage.setItem(CFG_KEY, JSON.stringify(CFG)); }catch(e){} cfgPushSoon(); }
 /* 설정을 로그인한 계정에 저장(Supabase coverage_view_settings) -- PC에서 바꾸면 휴대폰에도 그대로 적용된다.
    서버에 못 닿으면 이 브라우저 저장분으로 그대로 동작한다. */
 const CFG_TABLE = "coverage_view_settings";
 let cfgTimer = null;
-function cfgEmpty(c){ return !Object.keys(c.hide || {}).length && !Object.keys(c.rec || {}).length; }
+function cfgEmpty(c){ return !Object.keys(c.hide || {}).length && !Object.keys(c.rec || {}).length && !Object.keys(c.order || {}).length; }
 async function cfgUid(){ try{ const r = await supabaseClient.auth.getSession(); return r.data.session ? r.data.session.user.id : null; }catch(e){ return null; } }
 async function cfgPush(){
   try{ const uid = await cfgUid(); if(!uid) return;
-    await supabaseClient.from(CFG_TABLE).upsert({ user_id: uid, data: { hide: CFG.hide, rec: CFG.rec }, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    await supabaseClient.from(CFG_TABLE).upsert({ user_id: uid, data: { hide: CFG.hide, rec: CFG.rec, order: CFG.order || {} }, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
   }catch(e){}
 }
 function cfgPushSoon(){ clearTimeout(cfgTimer); cfgTimer = setTimeout(cfgPush, 500); }
@@ -688,7 +705,7 @@ async function cfgPull(){
     const r = await supabaseClient.from(CFG_TABLE).select("data").eq("user_id", uid).maybeSingle();
     if(r.error) return;
     if(r.data && r.data.data && typeof r.data.data === "object"){
-      CFG = { hide: r.data.data.hide || {}, rec: r.data.data.rec || {} };
+      CFG = normCfg(r.data.data);
       try{ localStorage.setItem(CFG_KEY, JSON.stringify(CFG)); }catch(e){}
       reanalyze(); render();
     }else if(!cfgEmpty(CFG)){ cfgPush(); }   // 서버에 아직 없고 이 기기에만 있던 설정은 계정으로 올린다
@@ -728,7 +745,7 @@ function analyze(data){
   });
   const cats = {};
   CAT_ORDER.forEach(c => {
-    const all = CATS[c].items.filter(isShown).map(d => items[d.k]);   // 설정에서 끈 담보는 진단·건수에서 뺀다
+    const all = itemsOf(c).filter(isShown).map(d => items[d.k]);   // 설정에서 끈 담보는 진단·건수에서 뺀다
     const list = all.filter(x => !x.def.info || x.src.length);          // 금액만 나열하는 담보는 가입한 게 있을 때만 보인다
     const judged = list.filter(x => !x.def.info);
     const have = judged.reduce((s, x) => s + Math.min(x.have, x.rec), 0), rec = judged.reduce((s, x) => s + x.rec, 0);
@@ -977,13 +994,13 @@ function viewDiag(A){
     <div class="opts"><label><input type="checkbox" id="optGap"${S.onlyGap ? " checked" : ""}> 부족/미가입만 보기</label><label><input type="checkbox" id="optOpen"${S.openAll ? " checked" : ""}> 모두 펼치기</label></div>` + body;
 }
 function viewSettings(A){
-  let h = `<div class="set-top"><div><h2 class="set-h">설정</h2><p class="sub" style="margin:2px 0 0">진단/상세에 표시할 담보를 고르고, 담보마다 권장금액을 바꿀 수 있습니다. 바꾸면 바로 반영되고, 로그인한 계정에 저장되어 다른 기기에서도 그대로 적용됩니다.</p></div>
+  let h = `<div class="set-top"><div><h2 class="set-h">설정</h2><p class="sub" style="margin:2px 0 0">진단/상세에 표시할 담보를 고르고, 담보마다 권장금액을 바꿀 수 있습니다. 왼쪽 줄 세 개(≡)를 끌면 순서가 바뀝니다. 바꾸면 바로 반영되고, 로그인한 계정에 저장되어 다른 기기에서도 그대로 적용됩니다.</p></div>
     <button class="chip" type="button" data-act="cfg-reset">처음 값으로 되돌리기</button></div>`;
   GROUPS.forEach(g => g.cats.forEach(c => {
-    h += `<div class="catname">${esc(CATS[c].name)} <button class="mini" type="button" data-cfgall="${c}" data-on="1">모두 표시</button><button class="mini" type="button" data-cfgall="${c}" data-on="0">모두 숨김</button></div><div class="set-list">` +
-      CATS[c].items.map(d => {
+    h += `<div class="catname">${esc(CATS[c].name)} <button class="mini" type="button" data-cfgall="${c}" data-on="1">모두 표시</button><button class="mini" type="button" data-cfgall="${c}" data-on="0">모두 숨김</button></div><div class="set-list" data-cat="${c}">` +
+      itemsOf(c).map(d => {
         const on = isShown(d), cur = recOf(d), changed = CFG.rec[d.k] != null && CFG.rec[d.k] !== d.rec;
-        return `<div class="set-row${on ? "" : " off"}"><label class="set-on"><input type="checkbox" id="cfg-on-${d.k}" data-cfgon="${d.k}"${on ? " checked" : ""}> <span>${esc(d.name)}</span></label>
+        return `<div class="set-row${on ? "" : " off"}" data-k="${d.k}"><span class="set-grip" title="끌어서 순서 바꾸기" aria-label="끌어서 순서 바꾸기"><i></i><i></i><i></i></span><label class="set-on"><input type="checkbox" id="cfg-on-${d.k}" data-cfgon="${d.k}"${on ? " checked" : ""}> <span>${esc(d.name)}</span></label>
           ${d.info ? `<span class="set-rec">권장금액 없음</span><span class="set-view">담보별 금액만 표시</span>` : `<label class="set-rec" for="cfg-rec-${d.k}">권장금액 <input type="number" inputmode="numeric" min="0" step="1" id="cfg-rec-${d.k}" data-cfgrec="${d.k}" value="${cur}"> 만원</label>
           <span class="set-view num">${fmtMan(cur)}${changed ? " · 기본 " + fmtMan(d.rec) : d.guess ? " · 임시값" : ""}</span>`}</div>`;
       }).join("") + `</div>`;
@@ -1025,7 +1042,7 @@ document.addEventListener("click", e => {
   else if(t.dataset.csort){ const k = t.dataset.csort, c = S.csort || {}; S.csort = c.k === k ? (c.dir > 0 ? { k, dir: -1 } : { k: "", dir: 1 }) : { k, dir: 1 }; render(); }
   else if(t.dataset.kind){ openContract(Number(t.dataset.id), t.dataset.kind); }
   else if(t.dataset.act === "close"){ closeOvl(); }
-  else if(t.dataset.act === "cfg-reset"){ CFG = { hide: {}, rec: {} }; saveCfg(); reanalyze(); render(); }
+  else if(t.dataset.act === "cfg-reset"){ CFG = { hide: {}, rec: {}, order: {} }; saveCfg(); reanalyze(); render(); }
   else if(t.dataset.cfgall){ CATS[t.dataset.cfgall].items.forEach(d => { if(t.dataset.on === "1") delete CFG.hide[d.k]; else CFG.hide[d.k] = true; }); saveCfg(); reanalyze(); render(); }
   else if(t.dataset.act === "gap"){ S.view = "diag"; S.sub = "detail"; S.cat = "all"; S.onlyGap = true; render(); }
 });
@@ -1114,6 +1131,42 @@ window.addEventListener("popstate", e => {
 });
 ["click", "change", "keydown"].forEach(t => document.addEventListener(t, () => setTimeout(histSync, 0)));
 
+/* ===== 설정: 줄 세 개를 끌어서 담보 순서 바꾸기 (마우스·손가락 모두) ===== */
+(function(){
+  let row = null, list = null, startY = 0, moved = false;
+  document.addEventListener("pointerdown", e => {
+    const g = e.target.closest && e.target.closest(".set-grip"); if(!g) return;
+    row = g.closest(".set-row"); list = row && row.closest(".set-list"); if(!list){ row = null; return; }
+    e.preventDefault(); startY = e.clientY; moved = false;
+    try{ g.setPointerCapture(e.pointerId); }catch(err){}
+    row.classList.add("drag"); document.body.classList.add("sorting");
+  });
+  document.addEventListener("pointermove", e => {
+    if(!row) return;
+    e.preventDefault();
+    const others = Array.from(list.querySelectorAll(".set-row")).filter(r => r !== row);
+    let before = null;
+    for(const r of others){ const b = r.getBoundingClientRect(); if(e.clientY < b.top + b.height / 2){ before = r; break; } }
+    if(before !== row.nextElementSibling || (before === null && list.lastElementChild !== row)){
+      if(before) list.insertBefore(row, before); else list.appendChild(row);
+      moved = true;
+    }
+    // 화면 위아래 끝에 가까우면 조금씩 따라 내려간다
+    if(e.clientY < 70) window.scrollBy(0, -14); else if(e.clientY > window.innerHeight - 70) window.scrollBy(0, 14);
+  }, { passive: false });
+  const end = () => {
+    if(!row) return;
+    const r = row, l = list; row = null; list = null;
+    r.classList.remove("drag"); document.body.classList.remove("sorting");
+    if(!moved) return;
+    if(!CFG.order || typeof CFG.order !== "object") CFG.order = {};
+    CFG.order[l.dataset.cat] = Array.from(l.querySelectorAll(".set-row")).map(x => x.dataset.k);
+    saveCfg(); reanalyze(); render();
+  };
+  document.addEventListener("pointerup", end);
+  document.addEventListener("pointercancel", end);
+})();
+
 /* ===== 움직임 보조: 누른 자리 기억, 숫자 차오르기, 정렬 때 카드가 제자리로 이동 ===== */
 var lastTap = null;
 const noMotion = () => window.matchMedia && matchMedia("(prefers-reduced-motion:reduce)").matches;
@@ -1155,7 +1208,7 @@ function shareUrl(id){ return location.origin + "/api/cv?s=" + id; }
 function shareTitle(){ return (S.A && S.A.customer && S.A.customer.name ? S.A.customer.name + "님 " : "") + "보장 한눈에 보기"; }
 async function makeShare(){
   const uid = await cfgUid(); if(!uid || !S.A) return null;
-  const cfg = { hide: CFG.hide, rec: CFG.rec };
+  const cfg = { hide: CFG.hide, rec: CFG.rec, order: CFG.order || {} };
   if(S.shareId){ // 이미 만든 링크: 설정(표시 담보·권장금액)만 지금 상태로 맞춘다
     const r = await supabaseClient.from(SHARE_TABLE).update({ cfg }).eq("id", S.shareId).select("id");
     if(!r.error && r.data && r.data.length) return S.shareId;
@@ -1208,7 +1261,7 @@ async function loadShare(){
     const r = await supabaseClient.rpc("get_coverage_share", { p_id: WP_SHARE });
     const j = r && r.data;
     if(!j || !j.data || !Array.isArray(j.data.tables)){ S.shareMsg = "링크가 만료되었거나 주소가 올바르지 않습니다. 담당 설계사에게 다시 요청해 주세요."; render(); return; }
-    if(j.cfg && typeof j.cfg === "object") CFG = { hide: j.cfg.hide || {}, rec: j.cfg.rec || {} };
+    if(j.cfg && typeof j.cfg === "object") CFG = normCfg(j.cfg);
     S.A = analyze(j.data); render(); countUp();
     document.title = shareTitle();
   }catch(e){ S.shareMsg = "내용을 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요."; render(); }
