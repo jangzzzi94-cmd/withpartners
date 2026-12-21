@@ -90,7 +90,10 @@
     '@media (min-width:1000px){' +
       'body.wp-sb-fixed{padding-left:256px!important;}' +
       'body.wp-sb-fixed .ch-bar,body.wp-sb-fixed .ch-err{left:256px!important;}' +
-      'body.wp-tb-on .wp-sb-fold{display:none;}' +
+      /* 접어 둔 상태: 화면 왼쪽 끝에 마우스를 대면 미끄러져 나오고, 벗어나면 다시 들어간다 */
+      '.wp-sb-edge{position:fixed;left:0;top:0;bottom:0;width:10px;z-index:58;display:none;}' +
+      'body.wp-sb-drawer .wp-sb-edge{display:block;}' +
+      'body.wp-sb-drawer.wp-sb-peek .wp-sb{transform:none;box-shadow:8px 0 30px rgba(0,0,0,.18);}' +
     '}' +
     /* 위쪽 흰색 줄: 왼쪽 = ☰ 와 지금 위치, 오른쪽 = 보유 포인트와 내 이름(누르면 프로필·이용 규칙·로그아웃) */
     'body.wp-tb-on .navbar{display:none!important;}' +
@@ -214,6 +217,13 @@
     sb = document.createElement("aside"); sb.className = "wp-sb"; sb.id = "wpSidebar"; sb.setAttribute("aria-label", "메뉴");
     var dim = document.createElement("div"); dim.className = "wp-sb-dim";
     document.body.appendChild(dim); document.body.appendChild(sb);
+    var edge = document.createElement("div"); edge.className = "wp-sb-edge"; document.body.appendChild(edge);
+    var peekTimer = null;
+    function peek(on){ clearTimeout(peekTimer); if(on) document.body.classList.add("wp-sb-peek"); else peekTimer = setTimeout(function(){ document.body.classList.remove("wp-sb-peek"); }, 220); }
+    edge.addEventListener("mouseenter", function(){ if(window.innerWidth >= 1000) peek(true); });
+    edge.addEventListener("mouseleave", function(e){ if(!sb.contains(e.relatedTarget)) peek(false); });
+    sb.addEventListener("mouseenter", function(){ if(document.body.classList.contains("wp-sb-peek")) peek(true); });
+    sb.addEventListener("mouseleave", function(){ peek(false); });
     // ☰ 버튼: 상단 메뉴가 있으면 그 맨 앞, "보장 한눈에 보기"는 왼쪽 패널 맨 위, 둘 다 없으면 화면 왼쪽 위에 띄운다
     var btn = document.createElement("button"); btn.type = "button"; btn.className = "wp-sb-open"; btn.setAttribute("aria-label", "메뉴 열기"); btn.textContent = "☰";
     var nav = document.querySelector(".navbar"), side = document.querySelector("aside.side");
@@ -250,7 +260,7 @@
       if(t.classList.contains("wp-sb-fold")){
         // 넓은 화면: 접기(다음부터 ☰ 로 열기) <-> 다시 고정. 좁은 화면·넓은 표 페이지: 닫기만.
         if(!DRAWER_ONLY && window.innerWidth >= 1000){ try{ if(isFolded()) localStorage.removeItem("wp_menu_folded"); else localStorage.setItem("wp_menu_folded", "1"); }catch(err){} setMode(); }
-        show(false); syncFoldBtn(); return;
+        show(false); document.body.classList.remove("wp-sb-peek"); syncFoldBtn(); return;
       }
       if(t.classList.contains("wp-sb-grp")){
         t.classList.toggle("shut"); var m = shutMap(); if(t.classList.contains("shut")) m[t.dataset.g] = 1; else delete m[t.dataset.g];
