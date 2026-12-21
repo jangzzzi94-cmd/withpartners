@@ -57,6 +57,43 @@
 </div>
 
 <div class="auth-card admin-section-card" style="max-width:100%;">
+<div class="icon" style="font-size:24px;margin-bottom:10px;">🗂</div>
+<h2 style="font-size:15px;margin:0 0 6px;color:var(--navy-950);">메뉴 분류 관리</h2>
+<button type="button" class="btn-ghost" id="toggleMenuBtn">펼치기</button>
+<div id="menuSectionBody" style="display:none;margin-top:16px;">
+<style>
+#menuMgr .mg-group{border:1px solid var(--line);border-radius:12px;margin-bottom:12px;background:#fff;}
+#menuMgr .mg-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;background:var(--navy-100);border-radius:12px 12px 0 0;}
+#menuMgr .mg-head input{flex:1;min-width:120px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;font-weight:700;}
+#menuMgr .mg-btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer;color:var(--navy-800);}
+#menuMgr .mg-btn:disabled{opacity:.35;cursor:default;}
+#menuMgr .mg-btn.del{color:var(--danger);}
+#menuMgr .mg-list{min-height:46px;padding:6px 8px;}
+#menuMgr .mg-item{display:flex;align-items:center;gap:8px;padding:8px 6px;border-radius:8px;font-size:14px;background:#fff;}
+#menuMgr .mg-item + .mg-item{border-top:1px solid var(--line);}
+#menuMgr .mg-item.drag{box-shadow:0 8px 22px rgba(15,37,69,.2);position:relative;z-index:5;border-top-color:transparent;}
+#menuMgr .mg-grip{display:flex;flex-direction:column;justify-content:center;gap:3px;width:30px;height:32px;padding:0 7px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;border-radius:6px;flex:none;}
+#menuMgr .mg-grip i{display:block;height:2px;border-radius:2px;background:var(--muted);}
+#menuMgr .mg-grip:hover{background:var(--navy-100);}
+#menuMgr .mg-empty{color:var(--muted);font-size:12.5px;padding:10px 6px;}
+#menuMgr .mg-item select{margin-left:auto;padding:5px 8px;border:1px solid var(--line);border-radius:8px;font-size:12.5px;max-width:45%;}
+#menuMgr .mg-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px;}
+#menuMgr .mg-msg{font-size:13px;color:var(--success);}
+body.mg-sorting{user-select:none;-webkit-user-select:none;cursor:grabbing;}
+</style>
+<div id="menuMgr">
+<div id="mgGroups">불러오는 중...</div>
+<div class="mg-foot">
+<button type="button" class="mg-btn" id="mgAdd">+ 분류 추가</button>
+<button type="button" class="mg-btn" id="mgReset">처음 구성으로</button>
+<button type="button" class="btn-primary" id="mgSave" style="width:auto;margin:0 0 0 auto;padding:9px 22px;">저장</button>
+<span class="mg-msg" id="mgMsg"></span>
+</div>
+</div>
+</div>
+</div>
+
+<div class="auth-card admin-section-card" style="max-width:100%;">
 <div class="icon" style="font-size:24px;margin-bottom:10px;">📈</div>
 <h2 style="font-size:15px;margin:0 0 6px;color:var(--navy-950);">매출 · 이용 통계</h2>
 <button type="button" class="btn-ghost" id="toggleSalesBtn">펼치기</button>
@@ -227,6 +264,70 @@ function wireCollapsibleSection(btnId, bodyId){
 wireCollapsibleSection("toggleStyleSectionBtn", "styleSectionBody");
 wireCollapsibleSection("togglePointLogBtn", "pointLogSectionBody");
 wireCollapsibleSection("toggleSalesBtn", "salesSectionBody");
+wireCollapsibleSection("toggleMenuBtn", "menuSectionBody");
+/* ===== 메뉴 분류 관리: 분류(업무/기능 …)를 만들고, 메뉴를 넣고, 순서를 바꾼다. 저장하면 왼쪽 메뉴와 대시보드에 바로 반영된다. ===== */
+(function(){
+  const box = document.getElementById("mgGroups"), msg = document.getElementById("mgMsg");
+  let cfg = null, dirty = false;
+  const escH = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  function say(t, bad){ msg.textContent = t; msg.style.color = bad ? "var(--danger)" : "var(--success)"; }
+  function draw(){
+    const ITEMS = window.WP_MENU_ITEMS || {};
+    box.innerHTML = cfg.groups.map((g, gi) => `<div class="mg-group" data-gi="${gi}">
+      <div class="mg-head"><input type="text" maxlength="20" value="${escH(g.name)}" data-name="${gi}" aria-label="분류 이름">
+        <button type="button" class="mg-btn" data-up="${gi}"${gi === 0 ? " disabled" : ""}>▲ 위로</button>
+        <button type="button" class="mg-btn" data-down="${gi}"${gi === cfg.groups.length - 1 ? " disabled" : ""}>▼ 아래로</button>
+        <button type="button" class="mg-btn del" data-del="${gi}"${cfg.groups.length <= 1 ? " disabled" : ""}>분류 삭제</button></div>
+      <div class="mg-list" data-gi="${gi}">` + (g.items.length ? g.items.map(k => `<div class="mg-item" data-k="${k}"><span class="mg-grip" title="끌어서 옮기기"><i></i><i></i><i></i></span><span>${ITEMS[k] ? ITEMS[k].icon + " " + escH(ITEMS[k].label) : escH(k)}</span>
+        <select data-move="${k}" aria-label="분류 옮기기">${cfg.groups.map((x, xi) => `<option value="${xi}"${xi === gi ? " selected" : ""}>${escH(x.name)}</option>`).join("")}</select></div>`).join("") : '<div class="mg-empty">이 분류에는 메뉴가 없습니다. 메뉴를 끌어다 놓거나 다른 분류에서 옮겨 주세요. (비어 있으면 화면에 나오지 않습니다)</div>') + `</div></div>`).join("");
+  }
+  function readDom(){ // 끌어서 옮긴 결과를 화면에서 읽어 온다
+    box.querySelectorAll(".mg-list").forEach(l => { cfg.groups[Number(l.dataset.gi)].items = Array.from(l.querySelectorAll(".mg-item")).map(x => x.dataset.k); });
+  }
+  function changed(){ dirty = true; say("저장을 눌러야 반영됩니다.", true); }
+  async function load(){
+    if(!window.wpMenuFetch){ setTimeout(load, 300); return; }
+    cfg = await window.wpMenuFetch(); draw();
+  }
+  box.addEventListener("input", e => { if(e.target.dataset.name != null){ cfg.groups[Number(e.target.dataset.name)].name = e.target.value; changed(); } });
+  box.addEventListener("change", e => {
+    if(e.target.dataset.move){ const k = e.target.dataset.move, to = Number(e.target.value);
+      cfg.groups.forEach(g => { g.items = g.items.filter(x => x !== k); }); cfg.groups[to].items.push(k); draw(); changed(); }
+    else if(e.target.dataset.name != null) draw();
+  });
+  box.addEventListener("click", e => {
+    const t = e.target.closest("button"); if(!t) return;
+    const sw = (a, b) => { const x = cfg.groups[a]; cfg.groups[a] = cfg.groups[b]; cfg.groups[b] = x; draw(); changed(); };
+    if(t.dataset.up != null) sw(Number(t.dataset.up), Number(t.dataset.up) - 1);
+    else if(t.dataset.down != null) sw(Number(t.dataset.down), Number(t.dataset.down) + 1);
+    else if(t.dataset.del != null){ const gi = Number(t.dataset.del), g = cfg.groups[gi];
+      if(g.items.length && !confirm('"' + g.name + '" 분류를 삭제할까요? 안에 있는 메뉴는 다른 분류로 옮겨집니다.')) return;
+      cfg.groups.splice(gi, 1); cfg.groups[0].items = cfg.groups[0].items.concat(g.items); draw(); changed(); }
+  });
+  document.getElementById("mgAdd").addEventListener("click", () => { cfg.groups.push({ id: "g" + Date.now().toString(36), name: "새 분류", items: [] }); draw(); changed(); const ins = box.querySelectorAll("[data-name]"); const last = ins[ins.length - 1]; if(last){ last.focus(); last.select(); } });
+  document.getElementById("mgReset").addEventListener("click", () => { if(!confirm("처음 구성(업무 / 기능)으로 되돌릴까요? 저장을 눌러야 반영됩니다.")) return; cfg = window.wpMenuNormalize(null); draw(); changed(); });
+  document.getElementById("mgSave").addEventListener("click", async () => {
+    const b = document.getElementById("mgSave"); b.disabled = true;
+    try{ cfg.groups.forEach(g => { g.name = (g.name || "").trim() || "분류"; }); cfg = window.wpMenuNormalize(await window.wpMenuSave(cfg)); dirty = false; draw(); say("저장했습니다. 왼쪽 메뉴와 대시보드에 반영됩니다."); }
+    catch(err){ say("저장하지 못했습니다: " + (err && err.message ? err.message : err), true); }
+    finally{ b.disabled = false; }
+  });
+  // 줄 세 개를 끌어서 같은 분류 안에서 순서를 바꾸거나 다른 분류로 옮긴다
+  let row = null, moved = false;
+  box.addEventListener("pointerdown", e => { const g = e.target.closest(".mg-grip"); if(!g) return; row = g.closest(".mg-item"); e.preventDefault(); moved = false; try{ g.setPointerCapture(e.pointerId); }catch(err){} row.classList.add("drag"); document.body.classList.add("mg-sorting"); });
+  document.addEventListener("pointermove", e => {
+    if(!row) return; e.preventDefault();
+    let list = null; box.querySelectorAll(".mg-group").forEach(g => { const r = g.getBoundingClientRect(); if(e.clientY >= r.top && e.clientY <= r.bottom) list = g.querySelector(".mg-list"); });
+    if(!list) return;
+    let before = null; for(const r of Array.from(list.querySelectorAll(".mg-item")).filter(x => x !== row)){ const b = r.getBoundingClientRect(); if(e.clientY < b.top + b.height / 2){ before = r; break; } }
+    if(row.parentNode !== list || before !== row.nextElementSibling){ const em = list.querySelector(".mg-empty"); if(em) em.remove(); if(before) list.insertBefore(row, before); else list.appendChild(row); moved = true; }
+    if(e.clientY < 70) window.scrollBy(0, -14); else if(e.clientY > window.innerHeight - 70) window.scrollBy(0, 14);
+  }, { passive: false });
+  const end = () => { if(!row) return; row.classList.remove("drag"); row = null; document.body.classList.remove("mg-sorting"); if(moved){ readDom(); draw(); changed(); } };
+  document.addEventListener("pointerup", end); document.addEventListener("pointercancel", end);
+  window.addEventListener("beforeunload", e => { if(dirty){ e.preventDefault(); e.returnValue = ""; } });
+  load();
+})();
 wireCollapsibleSection("toggleSiteRulesSectionBtn", "siteRulesSectionBody");
 wireCollapsibleSection("toggleGuideSectionBtn", "guideSectionBody");
 

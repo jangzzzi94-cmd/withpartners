@@ -10,6 +10,10 @@
 .card-grid{grid-template-columns:1fr 1fr 1fr;}
 @media (max-width:900px){.card-grid{grid-template-columns:1fr 1fr;}}
 @media (max-width:640px){.card-grid{grid-template-columns:1fr;}}
+/* 분류(업무/기능 …)별로 묶어 보여주기 -- 분류와 순서는 관리자 페이지 "메뉴 분류 관리"에서 정한다 */
+.grp-title{font-size:15px;font-weight:800;color:var(--navy-950);margin:30px 0 12px;display:flex;align-items:center;gap:10px;}
+.grp-title:first-child{margin-top:0;}
+.grp-title::after{content:"";flex:1;height:1px;background:var(--line);}
 /* 움직임: 카드가 차례로 떠오르고, 마우스 올린 자리가 은은하게 밝아지고, 누르면 살짝 눌린다 */
 .feature-card{position:relative;overflow:hidden;transition:transform .18s cubic-bezier(.3,.7,.4,1.4),box-shadow .18s,border-color .18s;animation:cardIn .4s ease both;}
 .feature-card:nth-child(2){animation-delay:.05s;} .feature-card:nth-child(3){animation-delay:.1s;} .feature-card:nth-child(4){animation-delay:.15s;} .feature-card:nth-child(5){animation-delay:.2s;} .feature-card:nth-child(6){animation-delay:.25s;}
@@ -264,6 +268,42 @@ document.getElementById('logoutLink').addEventListener('click', async (e)=>{
 document.querySelectorAll(".feature-card").forEach(function(c){
   c.addEventListener("pointermove", function(e){ var r = c.getBoundingClientRect(); c.style.setProperty("--mx", (e.clientX - r.left) + "px"); c.style.setProperty("--my", (e.clientY - r.top) + "px"); });
 });
+</script>
+<script>
+/* 대시보드 카드를 분류별로 묶는다. 원래 카드(배지 포함)를 그대로 옮기고, 카드가 없는 메뉴(포인트 충전 등)는 새로 만든다. */
+(function(){
+  var grid = document.querySelector(".card-grid"); if(!grid) return;
+  var byHref = {}; Array.prototype.forEach.call(grid.querySelectorAll(".feature-card"), function(c){ byHref[c.getAttribute("href")] = c; });
+  var wrap = null;
+  function group(cfg){
+    var ITEMS = window.WP_MENU_ITEMS; if(!ITEMS || !cfg || !cfg.groups) return;
+    if(!wrap){ wrap = document.createElement("div"); wrap.id = "cardGroups"; grid.parentNode.insertBefore(wrap, grid); grid.style.display = "none"; }
+    wrap.innerHTML = "";
+    var used = {};
+    cfg.groups.forEach(function(g){
+      if(!g.items.length) return;
+      var h = document.createElement("h2"); h.className = "grp-title"; h.textContent = g.name; wrap.appendChild(h);
+      var gr = document.createElement("div"); gr.className = "card-grid"; wrap.appendChild(gr);
+      g.items.forEach(function(k){
+        var it = ITEMS[k]; if(!it) return;
+        var c = byHref[it.href];
+        if(!c){
+          c = document.createElement("a"); c.href = it.href; c.className = "feature-card";
+          var ic = document.createElement("div"); ic.className = "icon"; ic.textContent = it.icon;
+          var t = document.createElement("h3"); t.textContent = it.label;
+          var d = document.createElement("p"); d.textContent = it.desc || "";
+          c.appendChild(ic); c.appendChild(t); c.appendChild(d); byHref[it.href] = c;
+          c.addEventListener("pointermove", function(e){ var r = c.getBoundingClientRect(); c.style.setProperty("--mx", (e.clientX - r.left) + "px"); c.style.setProperty("--my", (e.clientY - r.top) + "px"); });
+        }
+        c.style.animation = "none"; used[it.href] = 1; gr.appendChild(c);
+      });
+    });
+    // 포인트 충전이 카드로 나오면 위쪽의 같은 버튼은 숨긴다
+    var top = document.querySelector('.dash-wrap a.btn-ghost[href="charge.html"]'); if(top) top.style.display = used["charge.html"] ? "none" : "";
+  }
+  window.addEventListener("wp-menu-change", function(e){ group(e.detail); });
+  if(window.wpMenuCached) group(window.wpMenuCached());
+})();
 </script>
 </body>
 </html>
