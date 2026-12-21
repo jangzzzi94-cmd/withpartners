@@ -616,3 +616,6 @@ async function setMyMasterSharing(enabled) {
   }
   return true;
 }
+
+/* ---- 왼쪽 메뉴 ---- 로그인한 모든 페이지에 공통 메뉴(assets/site-menu.js)를 붙인다. 페이지마다 따로 넣지 않아도 된다. */
+(function(){ try{ if(window.__wpMenuTag) return; window.__wpMenuTag = true; var s = document.createElement("script"); s.src = "assets/site-menu.js?v=1"; (document.head || document.documentElement).appendChild(s); }catch(e){} })();
