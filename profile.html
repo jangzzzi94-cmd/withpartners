@@ -28,6 +28,58 @@
 <div class="dash-wrap">
 <h1>프로필</h1>
 <p class="sub">내 정보를 확인하고 비밀번호를 변경할 수 있습니다.</p>
+<div class="auth-card" style="max-width:100%;padding:20px 22px;margin-bottom:24px;">
+  <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
+    <div id="avPreview" style="width:76px;height:76px;border-radius:50%;overflow:hidden;flex:none;background:linear-gradient(160deg,#9db4e6,#5f82cf);"></div>
+    <div style="min-width:0;">
+      <h3 style="margin:0 0 4px;font-size:15px;">프로필 사진</h3>
+      <p style="margin:0 0 10px;font-size:12.5px;color:var(--muted);">화면 오른쪽 위 내 이름 옆에 보입니다. 가운데를 기준으로 동그랗게 잘립니다.</p>
+      <input type="file" id="avFile" accept="image/*" hidden>
+      <button type="button" class="btn-ghost" id="avPick">사진 바꾸기</button>
+      <button type="button" class="btn-ghost" id="avClear" style="display:none;">사진 지우기</button>
+    </div>
+  </div>
+  <div class="msg" id="avMsg"></div>
+</div>
+<script>
+/* 프로필 사진: 고른 사진을 가운데 기준 200x200 으로 줄여서 저장한다(원본은 올리지 않는다). 저장은 assets/site-menu.js 의 wpSetAvatar 가 한다. */
+(function(){
+  var box = document.getElementById("avPreview"), file = document.getElementById("avFile"), msg = document.getElementById("avMsg"), clr = document.getElementById("avClear");
+  function say(t, bad){ msg.textContent = t; msg.className = "msg show " + (bad ? "err" : "ok"); }
+  function show(u){
+    box.innerHTML = "";
+    if(u){ var im = document.createElement("img"); im.src = u; im.alt = ""; im.style.cssText = "width:100%;height:100%;object-fit:cover;display:block;"; box.appendChild(im); }
+    else box.innerHTML = window.wpAvatarDefault || "";
+    clr.style.display = u ? "" : "none";
+  }
+  window.addEventListener("wp-avatar-change", function(e){ show(e.detail); });
+  (function wait(n){ if(window.wpGetAvatar) show(window.wpGetAvatar()); else if(n < 40) setTimeout(function(){ wait(n + 1); }, 150); })(0);
+  document.getElementById("avPick").addEventListener("click", function(){ file.click(); });
+  file.addEventListener("change", function(){
+    var f = file.files[0]; file.value = ""; if(!f) return;
+    if(!/^image\//.test(f.type)){ say("사진 파일만 올릴 수 있습니다.", true); return; }
+    var url = URL.createObjectURL(f), im = new Image();
+    im.onload = async function(){
+      try{
+        var S = 200, c = document.createElement("canvas"); c.width = S; c.height = S;
+        var side = Math.min(im.naturalWidth, im.naturalHeight), g = c.getContext("2d");
+        g.fillStyle = "#fff"; g.fillRect(0, 0, S, S);
+        g.drawImage(im, (im.naturalWidth - side) / 2, (im.naturalHeight - side) / 2, side, side, 0, 0, S, S);
+        URL.revokeObjectURL(url);
+        if(!window.wpSetAvatar) throw new Error("잠시 뒤 다시 시도해 주세요.");
+        await window.wpSetAvatar(c.toDataURL("image/jpeg", 0.85));
+        say("프로필 사진을 바꿨습니다.");
+      }catch(e){ say("사진을 저장하지 못했습니다: " + (e && e.message ? e.message : e), true); }
+    };
+    im.onerror = function(){ URL.revokeObjectURL(url); say("이 사진은 열 수 없습니다. 다른 사진(JPG, PNG)으로 해 주세요.", true); };
+    im.src = url;
+  });
+  clr.addEventListener("click", async function(){
+    if(!confirm("프로필 사진을 지울까요?")) return;
+    try{ await window.wpSetAvatar(null); say("프로필 사진을 지웠습니다."); }catch(e){ say("지우지 못했습니다: " + (e && e.message ? e.message : e), true); }
+  });
+})();
+</script>
 <div class="auth-card" style="max-width:100%;padding:24px 22px;margin-bottom:24px;">
   <div class="profile-grid" id="profileInfo">
     <div class="loading">불러오는 중…</div>
