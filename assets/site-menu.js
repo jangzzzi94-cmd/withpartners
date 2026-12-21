@@ -89,10 +89,37 @@
     /* 고정 모드(넓은 화면): 본문을 메뉴 너비만큼 밀고, 기존 상단 메뉴는 숨긴다 */
     '@media (min-width:1000px){' +
       'body.wp-sb-fixed{padding-left:256px!important;}' +
-      'body.wp-sb-fixed .navbar{display:none!important;}' +
-      'body.wp-sb-fixed .wp-sb-open{display:none!important;}' +
       'body.wp-sb-fixed .ch-bar,body.wp-sb-fixed .ch-err{left:256px!important;}' +
+      'body.wp-tb-on .wp-sb-fold{display:none;}' +
     '}' +
+    /* 위쪽 흰색 줄: 왼쪽 = ☰ 와 지금 위치, 오른쪽 = 보유 포인트와 내 이름(누르면 프로필·이용 규칙·로그아웃) */
+    'body.wp-tb-on .navbar{display:none!important;}' +
+    '.wp-tb{position:sticky;top:0;z-index:55;display:flex;align-items:center;gap:12px;height:56px;padding:0 20px 0 12px;background:#fff;border-bottom:1px solid #dfe5ec;font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",sans-serif;font-size:14px;line-height:1.4;color:#1c2b3a;box-sizing:border-box;}' +
+    '.wp-tb *{box-sizing:border-box;}' +
+    '.wp-tb .wp-sb-open{width:38px;height:38px;margin:0;padding:0;border-radius:10px;background:#f3f6fa;color:#0f2545;font-size:18px;flex:none;}' +
+    '.wp-tb .wp-sb-open:hover{background:#e8eef8;}' +
+    '.wp-tb-crumb{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#8794a3;}' +
+    '.wp-tb-crumb b{color:#0a1a30;font-weight:800;}' +
+    '.wp-tb-crumb i{font-style:normal;margin:0 8px;color:#c6d0dc;}' +
+    '.wp-tb-pts{flex:none;background:#eef2f8;color:#2b5190;border-radius:999px;padding:6px 14px;font-size:12.5px;text-decoration:none;white-space:nowrap;}' +
+    '.wp-tb-pts b{font-size:14px;margin-left:4px;color:#1f3f74;}' +
+    '.wp-tb-me{position:relative;flex:none;}' +
+    '.wp-tb-user{display:flex;align-items:center;gap:8px;border:1px solid #dfe5ec;background:#fff;border-radius:999px;padding:4px 12px 4px 4px;font:inherit;font-weight:700;color:#0a1a30;cursor:pointer;max-width:190px;}' +
+    '.wp-tb-user:hover{border-color:#b9c6d6;}' +
+    '.wp-tb-user span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}' +
+    '.wp-tb-user em{font-style:normal;font-size:10px;color:#8794a3;}' +
+    '.wp-av{flex:none;width:30px;height:30px;border-radius:50%;background:linear-gradient(160deg,#9db4e6,#5f82cf);display:grid;place-items:center;overflow:hidden;}' +
+    '.wp-av svg,.wp-av img{width:100%;height:100%;display:block;object-fit:cover;}' +
+    '.wp-av.big{width:44px;height:44px;}' +
+    '.wp-tb-pop{position:absolute;right:0;top:calc(100% + 8px);width:240px;background:#fff;border:1px solid #dfe5ec;border-radius:16px;box-shadow:0 14px 34px rgba(15,37,69,.16);padding:10px;display:none;z-index:70;}' +
+    '.wp-tb-me.open .wp-tb-pop{display:block;}' +
+    '.wp-tb-who{display:flex;align-items:center;gap:10px;padding:8px 8px 12px;border-bottom:1px solid #dfe5ec;margin-bottom:6px;min-width:0;}' +
+    '.wp-tb-who div{min-width:0;} .wp-tb-who b{display:block;color:#0a1a30;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} .wp-tb-who small{color:#8794a3;font-size:12px;}' +
+    '.wp-tb-pop a{display:flex;align-items:center;gap:8px;padding:10px 10px;border-radius:10px;color:#1c2b3a;text-decoration:none;}' +
+    '.wp-tb-pop a:hover{background:#f3f6fa;}' +
+    '.wp-tb-pop a.out{color:#c0392b;}' +
+    '@media (max-width:999px){.wp-tb{padding:0 10px 0 8px;gap:8px;height:52px;} .wp-tb-user span,.wp-tb-user em{display:none;} .wp-tb-user{padding:3px;} .wp-tb-pts{padding:5px 10px;} .wp-tb-pts .l{display:none;}}' +
+    '@media print{.wp-tb{display:none!important;}}' +
     /* 서랍 모드(좁은 화면·접었을 때·넓은 표 페이지): 숨겨 두고 ☰ 로 연다 */
     'body.wp-sb-drawer .wp-sb{transform:translateX(-105%);box-shadow:none;}' +
     'body.wp-sb-drawer.wp-sb-show .wp-sb{transform:none;box-shadow:8px 0 30px rgba(0,0,0,.25);}' +
@@ -107,7 +134,7 @@
     '@media (prefers-reduced-motion:reduce){.wp-sb,.wp-sb-dim,.wp-sb-it{transition:none!important;}}' +
     '@media print{.wp-sb,.wp-sb-dim,.wp-sb-open{display:none!important;} body.wp-sb-fixed{padding-left:0!important;}}';
 
-  var sb = null, me = null;
+  var sb = null, me = null, tb = null;
   function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function shutMap(){ try{ return JSON.parse(localStorage.getItem("wp_menu_shut") || "{}") || {}; }catch(e){ return {}; } }
   function link(href, icon, label){ return '<a class="wp-sb-it' + (page === href ? " on" : "") + '" href="' + href + '"><i>' + icon + '</i>' + esc(label) + '</a>'; }
@@ -122,11 +149,56 @@
       h += '<button type="button" class="wp-sb-grp' + (shut[g.id] && !hasCur ? " shut" : "") + '" data-g="' + esc(g.id) + '"><span>' + esc(g.name) + '</span><b>⌄</b></button><div class="wp-sb-list">' +
         g.items.map(function(k){ return link(ITEMS[k].href, ITEMS[k].icon, ITEMS[k].label); }).join("") + '</div>';
     });
-    h += '<div class="wp-sb-foot">';
-    if(me && me.role !== "admin" && me.role !== "gold") h += '<div class="wp-sb-pts">보유 포인트 <b>' + Number(me.points || 0).toLocaleString() + '</b></div>';
-    if(me && me.role === "admin") h += link("admin.html", "⚙️", "관리자") + link("admin-limits.html", "📑", "당타사한도");
-    h += link("profile.html", "👤", "프로필") + '<a class="wp-sb-it" href="#" data-act="logout"><i>↩</i>로그아웃</a></div>';
+    // 위쪽 흰색 줄이 있는 페이지는 포인트·프로필·로그아웃이 그쪽(이름을 누르면)에 있으므로 여기서는 관리자 메뉴만 둔다
+    var foot = "";
+    if(!tb && me && me.role !== "admin" && me.role !== "gold") foot += '<div class="wp-sb-pts">보유 포인트 <b>' + Number(me.points || 0).toLocaleString() + '</b></div>';
+    if(me && me.role === "admin") foot += link("admin.html", "⚙️", "관리자") + link("admin-limits.html", "📑", "당타사한도");
+    if(!tb) foot += link("profile.html", "👤", "프로필") + '<a class="wp-sb-it" href="#" data-act="logout"><i>↩</i>로그아웃</a>';
+    if(foot) h += '<div class="wp-sb-foot">' + foot + '</div>';
     sb.innerHTML = h;
+    renderTop(cfg);
+  }
+  // 프로필 사진: profiles.avatar_url 에 작은 이미지(200x200)로 저장한다. 없으면 기본 그림.
+  var AV_SVG = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="15" r="7" fill="#fff"/><path d="M6 40c0-9 6.5-14 14-14s14 5 14 14z" fill="#fff"/></svg>';
+  var avatarUrl = "", uid = "";
+  function okAvatar(u){ return typeof u === "string" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(u); }
+  function avatarInner(){ return okAvatar(avatarUrl) ? '<img src="' + avatarUrl + '" alt="">' : AV_SVG; }
+  function setAvatarLocal(u){
+    avatarUrl = okAvatar(u) ? u : "";
+    try{ if(uid){ if(avatarUrl) localStorage.setItem("wp_avatar_" + uid, avatarUrl); else localStorage.removeItem("wp_avatar_" + uid); } }catch(e){}
+    if(lastCfg) renderTop(lastCfg);
+    try{ window.dispatchEvent(new CustomEvent("wp-avatar-change", { detail: avatarUrl })); }catch(e){}
+  }
+  window.wpGetAvatar = function(){ return avatarUrl; };
+  window.wpAvatarDefault = AV_SVG;
+  window.wpSetAvatar = async function(dataUrl){
+    if(dataUrl !== null && !okAvatar(dataUrl)) throw new Error("이미지 형식이 올바르지 않습니다.");
+    var r = await supabaseClient.rpc("set_my_avatar", { p_avatar: dataUrl });
+    if(r.error) throw r.error;
+    setAvatarLocal(dataUrl || "");
+  };
+  async function loadAvatar(){
+    try{
+      try{ var c = localStorage.getItem("wp_avatar_" + uid); if(okAvatar(c)){ avatarUrl = c; if(lastCfg) renderTop(lastCfg); } }catch(e){}
+      var r = await supabaseClient.from("profiles").select("avatar_url").eq("id", uid).maybeSingle();
+      if(!r.error) setAvatarLocal((r.data && r.data.avatar_url) || "");
+    }catch(e){}
+  }
+  function renderTop(cfg){
+    if(!tb) return;
+    var crumb = "", lab = { "dashboard.html": "대시보드", "profile.html": "프로필", "admin.html": "관리자", "admin-limits.html": "당타사한도" }[page];
+    cfg.groups.forEach(function(g){ g.items.forEach(function(k){ if(ITEMS[k].href === page) crumb = esc(g.name) + '<i>/</i><b>' + esc(ITEMS[k].label) + '</b>'; }); });
+    if(!crumb) crumb = '<b>' + esc(lab || document.title.split("|")[0].trim()) + '</b>';
+    var name = me ? (me.name || me.nickname || (me.email || "").split("@")[0] || "내 정보") : "";
+    var free = me && (me.role === "admin" || me.role === "gold");
+    var pts = me ? Number(me.points || 0).toLocaleString() + "P" : "";
+    var wasOpen = !!tb.querySelector(".wp-tb-me.open");
+    tb.querySelector(".wp-tb-crumb").innerHTML = crumb;
+    tb.querySelector(".wp-tb-right").innerHTML = !me ? "" :
+      (free ? '<span class="wp-tb-pts">' + (me.role === "admin" ? "관리자" : "무제한 이용") + '</span>' : '<a class="wp-tb-pts" href="charge.html" title="포인트 충전"><span class="l">보유</span><b>' + pts + '</b></a>') +
+      '<div class="wp-tb-me' + (wasOpen ? " open" : "") + '"><button type="button" class="wp-tb-user" aria-haspopup="true"><span class="wp-av">' + avatarInner() + '</span><span>' + esc(name) + '</span><em>▼</em></button>' +
+      '<div class="wp-tb-pop"><div class="wp-tb-who"><span class="wp-av big">' + avatarInner() + '</span><div><b>' + esc(name) + '</b><small>' + (free ? (me.role === "admin" ? "관리자" : "무제한 이용") : "보유 포인트 " + pts) + '</small></div></div>' +
+      '<a href="profile.html">👤 프로필 · 사진 바꾸기</a><a href="dashboard.html?rules=1" data-act="rules">📌 이용 규칙</a><a href="#" class="out" data-act="logout">↩ 로그아웃</a></div></div>';
   }
 
   function setMode(){
@@ -145,12 +217,34 @@
     // ☰ 버튼: 상단 메뉴가 있으면 그 맨 앞, "보장 한눈에 보기"는 왼쪽 패널 맨 위, 둘 다 없으면 화면 왼쪽 위에 띄운다
     var btn = document.createElement("button"); btn.type = "button"; btn.className = "wp-sb-open"; btn.setAttribute("aria-label", "메뉴 열기"); btn.textContent = "☰";
     var nav = document.querySelector(".navbar"), side = document.querySelector("aside.side");
-    if(nav){ nav.insertBefore(btn, nav.firstChild); var brand = nav.querySelector(".brand"); if(brand){ var wrap = document.createElement("span"); wrap.style.cssText = "display:flex;align-items:center;min-width:0;"; nav.insertBefore(wrap, btn); wrap.appendChild(btn); wrap.appendChild(brand); } }
+    if(!DRAWER_ONLY){
+      // 위쪽 흰색 줄을 만들고(기존 남색 상단 메뉴는 숨김) ☰ 를 그 안에 넣는다
+      tb = document.createElement("div"); tb.className = "wp-tb"; tb.id = "wpTopbar";
+      tb.innerHTML = '<div class="wp-tb-crumb"></div><div class="wp-tb-right" style="display:flex;align-items:center;gap:10px;flex:none;"></div>';
+      tb.insertBefore(btn, tb.firstChild);
+      document.body.insertBefore(tb, document.body.firstChild);
+      document.body.classList.add("wp-tb-on");
+      tb.addEventListener("click", function(e){
+        var u = e.target.closest ? e.target.closest(".wp-tb-user") : null, a = e.target.closest ? e.target.closest("[data-act]") : null, meBox = tb.querySelector(".wp-tb-me");
+        if(u && meBox){ e.stopPropagation(); meBox.classList.toggle("open"); return; }
+        if(a && a.dataset.act === "logout"){ e.preventDefault(); if(typeof logout === "function") logout(); }
+        if(a && a.dataset.act === "rules"){ var rb = document.getElementById("showRulesBtn"); if(rb){ e.preventDefault(); if(meBox) meBox.classList.remove("open"); rb.click(); } }
+      });
+      document.addEventListener("click", function(e){ var meBox = tb.querySelector(".wp-tb-me"); if(meBox && !meBox.contains(e.target)) meBox.classList.remove("open"); });
+      // 다른 페이지에서 "이용 규칙"을 눌러 대시보드로 왔으면 바로 열어 준다
+      if(page === "dashboard.html" && /[?&]rules=1/.test(location.search)) setTimeout(function(){ var rb = document.getElementById("showRulesBtn"); if(rb) rb.click(); try{ history.replaceState(null, "", "dashboard.html"); }catch(e){} }, 900);
+    }
+    else if(nav){ nav.insertBefore(btn, nav.firstChild); var brand = nav.querySelector(".brand"); if(brand){ var wrap = document.createElement("span"); wrap.style.cssText = "display:flex;align-items:center;min-width:0;"; nav.insertBefore(wrap, btn); wrap.appendChild(btn); wrap.appendChild(brand); } }
     else if(side){ btn.className += " in-side"; btn.innerHTML = "☰ <span>메뉴</span>"; side.insertBefore(btn, side.firstChild); }
     else { btn.className += " float"; document.body.appendChild(btn); }
-    btn.addEventListener("click", function(e){ e.preventDefault(); e.stopPropagation(); show(true); });
+    btn.addEventListener("click", function(e){
+      e.preventDefault(); e.stopPropagation();
+      // 넓은 화면에서 위쪽 줄의 ☰ : 왼쪽 메뉴를 접었다 폈다 한다. 그 밖에는 서랍처럼 연다.
+      if(tb && window.innerWidth >= 1000){ try{ if(isFolded()) localStorage.removeItem("wp_menu_folded"); else localStorage.setItem("wp_menu_folded", "1"); }catch(err){} show(false); setMode(); syncFoldBtn(); return; }
+      show(true);
+    });
     dim.addEventListener("click", function(){ show(false); });
-    document.addEventListener("keydown", function(e){ if(e.key === "Escape") show(false); });
+    document.addEventListener("keydown", function(e){ if(e.key === "Escape"){ show(false); var mb = tb && tb.querySelector(".wp-tb-me"); if(mb) mb.classList.remove("open"); } });
     sb.addEventListener("click", function(e){
       var t = e.target.closest ? e.target.closest("[data-act],.wp-sb-grp,.wp-sb-fold") : null; if(!t) return;
       if(t.classList.contains("wp-sb-fold")){
@@ -180,9 +274,11 @@
       if(typeof supabaseClient === "undefined" || !supabaseClient.auth) return;
       var s = await supabaseClient.auth.getSession();
       if(!s || !s.data || !s.data.session) return;            // 로그인하지 않았으면 메뉴 없음(각 페이지가 알아서 로그인으로 보낸다)
+      uid = s.data.session.user.id;
       mount();
       paint(normalize(cached()));                              // 저장해 둔 설정으로 바로 그리고
       window.addEventListener("resize", syncFoldBtn);
+      loadAvatar();
       fetchCfg().then(paint);   // 서버 값으로 한 번 더 맞춘다
       if(typeof getMyProfile === "function") getMyProfile().then(function(p){ me = p; if(lastCfg){ render(lastCfg); syncFoldBtn(); } }).catch(function(){});
     }catch(e){}
