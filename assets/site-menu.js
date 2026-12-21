@@ -134,6 +134,10 @@
       '.wp-sb{width:min(280px,84vw);}' +
       '.wp-sb-it{padding:12px 12px;font-size:15px;}' +
     '}' +
+    'html.wp-sb-lock,html.wp-sb-lock body{overflow:hidden!important;overscroll-behavior:none;}' +
+    '.wp-sb{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}' +
+    /* 휴대폰 주소창이 접히면서 화면이 길어져도 아래가 비지 않게 넉넉히 내려 둔다 */
+    '@media (max-width:999px){.wp-sb{bottom:-160px;padding-bottom:172px;} .wp-sb-dim{bottom:-160px;}}' +
     '@media (prefers-reduced-motion:reduce){.wp-sb,.wp-sb-dim,.wp-sb-it{transition:none!important;}}' +
     '@media print{.wp-sb,.wp-sb-dim,.wp-sb-open{display:none!important;} body.wp-sb-fixed{padding-left:0!important;}}';
 
@@ -209,7 +213,8 @@
     document.body.classList.toggle("wp-sb-drawer", drawer);
     document.body.classList.toggle("wp-sb-fixed", !drawer);
   }
-  function show(on){ document.body.classList.toggle("wp-sb-show", !!on); }
+  // 서랍을 열면 뒤 화면은 움직이지 않게 고정하고, 닫으면 풀어 준다
+  function show(on){ document.body.classList.toggle("wp-sb-show", !!on); document.documentElement.classList.toggle("wp-sb-lock", !!on); }
 
   function mount(){
     if(sb) return;
@@ -254,6 +259,7 @@
       show(true);
     });
     dim.addEventListener("click", function(){ show(false); });
+    dim.addEventListener("touchmove", function(e){ e.preventDefault(); }, { passive: false });
     document.addEventListener("keydown", function(e){ if(e.key === "Escape"){ show(false); var mb = tb && tb.querySelector(".wp-tb-me"); if(mb) mb.classList.remove("open"); } });
     sb.addEventListener("click", function(e){
       var t = e.target.closest ? e.target.closest("[data-act],.wp-sb-grp,.wp-sb-fold") : null; if(!t) return;
