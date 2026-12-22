@@ -21,7 +21,8 @@ var EXTRA = [
   [55,"입원비(일당)","상해 간호간병통합 일당"],
   [56,"사망","일반사망보험금","종신 상품은 질병·상해사망 중 작은 금액을 여기에 적습니다. 이 줄을 넣은 뒤에 올린 PDF부터 채워집니다."],
   [57,"배상책임","민사소송 법률비용"],
-  [58,"화상/골절/깁스","치아보존치료비"]
+  [58,"화상/골절/깁스","치아보존치료비"],
+  [59,"입원비(일당)","응급실 내원비","응급·비응급이 따로 적혀 있으면 더하지 않고 큰 금액 하나만 적습니다."]
 ];
 var GROUP_ORDER = ["실비","암","뇌혈관 질환","심장 질환","치매","수술비","입원비(일당)","사망","후유장해","운전자","배상책임","화상/골절/깁스"];
 var REG = {};
@@ -155,7 +156,7 @@ window.wpLayInfo = function(row){
 window.wpLayMatchExtra = function(lines, amounts, tags, productName){
   var has = function(id){ return !!ST.set[id]; };
   var add = function(id, a){ amounts[id] = (Number(amounts[id]) || 0) + a; };
-  var d = 0, j = 0, g = 0, dental = 0;
+  var d = 0, j = 0, g = 0, dental = 0, er = 0;
   (lines || []).forEach(function(line){
     var E = normalizeSpace(line.normName), D = normalizeSpace(line.rawName);
     if(!E && !D) return;
@@ -177,6 +178,7 @@ window.wpLayMatchExtra = function(lines, amounts, tags, productName){
     }
     if(E === "민사소송법률비용" || /민사소송\s*법률/.test(D)) add(57, a);
     if(E === "치과치료(보존)" && /보존/.test(D)) dental = Math.max(dental, a);
+    if(/응급실\s*내원/.test(D)) er = Math.max(er, a);
     var row = CLAUSE_ROW_MAP[E];
     if((row === 32 || row === 33) && !/암\s*발생|암\s*사망|3\s*대\s*질환\s*사망/.test(D)){
       if(/일반\s*사망/.test(D)) g = Math.max(g, a);
@@ -185,6 +187,7 @@ window.wpLayMatchExtra = function(lines, amounts, tags, productName){
     }
   });
   if(dental) amounts[58] = dental;
+  if(er) amounts[59] = er;
   if(has(46)) tags.delete("중입자방사선");
   if(has(57)) tags.delete("민사소송법률비용");
   if(has(54)) tags.delete("질병간호통합서비스");
