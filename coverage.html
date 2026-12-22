@@ -254,6 +254,7 @@ table.summary-table thead td{font-weight:700;background:#f2f4f8;color:var(--ink-
   </div>
 </div>
 <button type="button" class="secondary" id="featureGuideBtn" style="margin-bottom:16px;">❓ 사용설명 보기</button>
+<button type="button" class="secondary" id="wlOpenBtn" style="margin:0 0 16px 6px;">✏️ 보장분석표 수정</button><span id="wlState" style="margin-left:8px;font-size:12px;color:#8b95a1;"></span>
 <div id="featureGuideModalOverlay" class="modal-overlay" style="display:none;">
   <div class="modal-card" style="max-width:480px;">
     <div class="modal-header">
@@ -495,7 +496,7 @@ const TEXT_TAG_MAP = {
   "중입자": "중입자방사선", "창상봉합술": "창상봉합술",
 };
 // [row, groupLabel(B), itemLabel(C)] -- groupLabel만 병합 표시(첫 행에만 노출)
-const ROW_DEFS = [
+let ROW_DEFS = [
   [9,"실비","실손의료비 입원"],[10,"","실손의료비 통원"],
   [11,"암","일반암 진단비"],[12,"","유사암 진단비"],[13,"","항암방사선약물"],[14,"","표적항암치료비"],
   [15,"뇌혈관 질환","뇌혈관 진단비"],[16,"","뇌졸중 진단비"],[17,"","뇌출혈 진단비"],
@@ -511,6 +512,14 @@ const ROW_DEFS = [
 ];
 // row 45(기타)는 금액이 아니라 텍스트이므로 숫자 합산 대상에서 제외하고 텍스트 그대로 다룬다.
 const TEXT_ROWS = new Set([45]);
+// 회원별 담보 구성(assets/coverage-layout.js)을 쓰면 엑셀의 줄 위치가 달라진다. 담보 번호 -> 엑셀 줄.
+// 기본 구성(또는 예전 파일)이면 담보 번호가 곧 줄 번호다.
+function wpXRow(ws, row){ return (ws && ws.__wpRowMap && ws.__wpRowMap[row]) || row; }
+function wpReadRows(ws){
+  const m = ws && ws.__wpRowMap;
+  if(m) return Object.keys(m).map(Number).filter(n=>!TEXT_ROWS.has(n)).map(n=>[n, m[n]]);
+  const out = []; for(let r=9;r<=44;r++) out.push([r, r]); return out;
+}
 // 마스터/보장분석표(후)의 담보 금액 칸은 숫자뿐 아니라 텍스트도 입력할 수 있다(예: "미가입",
 // "무제한" 등 메모성 텍스트). 합산/한도 계산에서는 순수 숫자로 해석되는 값만 그 값 그대로,
 // 텍스트가 섞여 있으면 0으로 취급한다.
@@ -966,7 +975,7 @@ function buildJongRows(data, prefix){
   }
   return null;
 }
-function matchCoverageLines(lines){
+function matchCoverageLines(lines, productName){
   const amounts = {}; const textTagsSet = new Set();
   const jong = { dis:{ levels:{}, unlabeled:[] }, inj:{ levels:{}, unlabeled:[] } };
   const silson = { in:{}, out:{} };
@@ -1042,6 +1051,7 @@ function matchCoverageLines(lines){
   const silIn = buildSilsonText(silson.in), silOut = buildSilsonText(silson.out);
   if(silIn) amounts[9] = silIn;
   if(silOut) amounts[10] = silOut;
+  if(typeof wpLayMatchExtra === "function"){ try{ wpLayMatchExtra(lines, amounts, textTagsSet, productName); }catch(e){ console.error(e); } }
   return { amounts, textTags: Array.from(textTagsSet) };
 }
 // 보험기간 "2024.01.01~2044.01.01"의 시작~끝 날짜가 정확히 N년 차이면 N을 돌려준다(아니면 null).
@@ -1417,7 +1427,7 @@ runBtn.addEventListener("click", async ()=>{
 
     log(`동작1+2 통합 매칭 로직 실행 중... (${tables.length}개 상품)`);
     const columns = tables.map(t=>{
-      const { amounts, textTags } = matchCoverageLines(t.dataLines);
+      const { amounts, textTags } = matchCoverageLines(t.dataLines, t.header && t.header.productName);
       return { header: t.header, amounts, textTags, kept: false, id: "b" + (nextBeforeColId++) };
     });
 
@@ -1518,6 +1528,7 @@ async function loadResumeFile(file){
     const wsAfter = wb.getWorksheet("보장분석표(후)");
     if(!wsBefore || !wsAfter) throw new Error("보장분석표(전)/(후) 시트를 찾을 수 없습니다. With Partners에서 내려받은 파일인지 확인해주세요.");
 
+    if(typeof wpLayReadFileMap === "function") wpLayReadFileMap(wb);
     const beforeRaw = readColumnsFromWorksheet(wsBefore);
     const afterRaw = readColumnsFromWorksheet(wsAfter);
     // 가입된 보험이 없어 보장분석표(전)을 비워둔 채 내려받은 파일도 그대로 이어서 쓸 수 있게,
@@ -2093,12 +2104,12 @@ function fillSheetColumns(ws, columns, getField){
     ROW_DEFS.forEach(([row])=>{
       if(TEXT_ROWS.has(row)) return;
       const v = amounts[row];
-      if(v === null || v === undefined || v === ""){ ws.getCell(row, col).value = null; return; }
+      if(v === null || v === undefined || v === ""){ ws.getCell(wpXRow(ws, row), col).value = null; return; }
       // 순수 숫자로 해석되는 값은 숫자로 써서 엑셀의 합계 수식(SUM)에 그대로 잡히게 하고,
       // "미가입"처럼 텍스트가 섞인 값은 텍스트 그대로 써서(엑셀 SUM은 텍스트 셀을 0으로
       // 취급해 자동으로 무시한다) 웹 화면의 "텍스트는 0으로 취급" 규칙과 결과가 일치하게 한다.
       const n = Number(v);
-      const cellRef = ws.getCell(row, col);
+      const cellRef = ws.getCell(wpXRow(ws, row), col);
       cellRef.value = Number.isFinite(n) ? n : v;
       // 실손의료비 입원/통원 칸의 "질병5000만/상해1000만" 같은 긴 문구는 칸에 들어가도록 8포인트로 쓴다.
       // (셀마다 style을 새 객체로 교체해야 같은 서식을 공유하는 다른 열까지 바뀌지 않는다.)
@@ -2107,7 +2118,7 @@ function fillSheetColumns(ws, columns, getField){
       }
     });
     const textVal = getField(c, "text45");
-    const etcCell = ws.getCell(45, col);
+    const etcCell = ws.getCell(wpXRow(ws, 45), col);
     etcCell.value = textVal ? textVal : null;
     // 줄바꿈이 들어간 값은 엑셀에서도 여러 줄로 보이도록 "텍스트 줄바꿈"을 켠다.
     // (셀마다 새 style 객체를 만들어야 같은 서식을 쓰는 다른 열까지 함께 바뀌지 않는다)
@@ -2168,9 +2179,8 @@ function readColumnsFromWorksheet(ws){
 
     const amounts = {};
     let hasAmount = false;
-    ROW_DEFS.forEach(([row])=>{
-      if(TEXT_ROWS.has(row)) return;
-      const raw = ws.getCell(row, col).value;
+    wpReadRows(ws).forEach(([row, xrow])=>{
+      const raw = ws.getCell(xrow, col).value;
       if(raw === null || raw === undefined || raw === "") return;
       // 원본 템플릿에는 웹에서 한 번도 채운 적 없는 뒤쪽 상품 칸에도 "마스터에서 별칭으로
       // 자동완성" 하는 옛 엑셀 수식이 미리 깔려 있다(계산된 결과값 없이 수식만). 그런 셀은
@@ -2181,7 +2191,7 @@ function readColumnsFromWorksheet(ws){
       amounts[row] = val;
       hasAmount = true;
     });
-    const text45 = cellText(ws.getCell(45, col).value);
+    const text45 = cellText(ws.getCell(wpXRow(ws, 45), col).value);
 
     const hasAny = !!(insurer || productName || duration || term || premium || holder || hasAmount || text45);
     if(!hasAny){
@@ -2233,7 +2243,7 @@ function setPrintAreaForColumns(ws, columnCount){
   const startCol = 5; // E열
   const lastCol = startCol + Math.max(1, columnCount) - 1;
   ws.pageSetup = ws.pageSetup || {};
-  ws.pageSetup.printArea = `B2:${colLetterFromIndex(lastCol)}45`;
+  ws.pageSetup.printArea = `B2:${colLetterFromIndex(lastCol)}${(ws.__wpLastRow || 45)}`;
 }
 
 /* =========================================================================
@@ -2489,6 +2499,7 @@ dlBtn.addEventListener("click", async ()=>{
     for(let i=0;i<binary.length;i++) buf[i] = binary.charCodeAt(i);
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(buf.buffer);
+    if(typeof wpLayApplyWorkbook === "function") wpLayApplyWorkbook(wb);
     // 종합비교/보장차이 시트는 전/후 시트의 D열을 그대로 참조하는 수식으로 되어 있어
     // 손대지 않아도 엑셀에서 열 때 자동으로 계산된다. fullCalcOnLoad를 다시 한 번 보장.
     wb.calcProperties = wb.calcProperties || {};
@@ -2982,7 +2993,7 @@ function rowLabel(row){
 }
 
 // 원본 "종합 전.후 비교" 시트의 3개 그룹 구성을 그대로 옮김 (행 번호는 ROW_DEFS와 동일)
-const SUMMARY_GROUPS = [
+let SUMMARY_GROUPS = [
   { title: "3대진단", rows: [11,12,13,14,15,16,17,18,19,20] },
   { title: "수술비/후유장해", rows: [21,22,23,24,25,26,27,34,35] },
   { title: "기타", rows: [28,29,42,43,44,40,36,37,38,39] },
@@ -3019,6 +3030,7 @@ function renderDiffSheet(){
   const table = document.getElementById("diffTable");
   const beforeTotal = lastResult ? sumPremiums(lastResult.columns) : 0;
   const afterTotal = sumAfterPremiums(afterColumns);
+  if(typeof wpLayRenderDiff === "function" && wpLayRenderDiff(table, beforeTotal, afterTotal)) return;
   const numericRowDefs = ROW_DEFS.filter(([row])=>!TEXT_ROWS.has(row));
   let html = `<thead><tr><td>구분</td><td>보장</td><td>전</td><td>후</td><td>차이</td></tr></thead><tbody>`;
   html += `<tr><td class="grouplabel">-</td><td class="item">보험료</td><td>${beforeTotal?beforeTotal.toLocaleString():""}</td><td>${afterTotal?afterTotal.toLocaleString():""}</td>`;
@@ -4062,6 +4074,7 @@ async function buildWorkbookForImages(){
   for(let i=0;i<binary.length;i++) buf[i] = binary.charCodeAt(i);
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(buf.buffer);
+  if(typeof wpLayApplyWorkbook === "function") wpLayApplyWorkbook(wb);
 
   const wsBefore = wb.getWorksheet("보장분석표(전)");
   wsBefore.getCell("C2").value = customerLabel();
@@ -4231,6 +4244,7 @@ let limitsSheetLoaded = false;
 function lesc(v){ return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"); }
 function limitsRowLabel(row){
   for(let i = 0; i < ROW_DEFS.length; i++){ if(String(ROW_DEFS[i][0]) === String(row)) return ROW_DEFS[i][2]; }
+  if(typeof wpLayInfo === "function"){ const d = wpLayInfo(row); if(d) return d.l; }
   return "담보 " + row;
 }
 // ROW_DEFS 의 구분(그룹)명은 그룹의 첫 줄에만 적혀 있어서 위로 거슬러 올라가 찾는다.
@@ -4240,6 +4254,7 @@ function limitsRowGroup(row){
     if(ROW_DEFS[i][1]) g = ROW_DEFS[i][1];
     if(String(ROW_DEFS[i][0]) === String(row)) return g;
   }
+  if(typeof wpLayInfo === "function"){ const d = wpLayInfo(row); if(d) return d.g; }
   return "";
 }
 function limitsInsurerList(){
@@ -5746,6 +5761,7 @@ document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState 
   });
 })();
 </script>
+<script src="assets/coverage-layout.js?v=1"></script>
 <script>
 // 안내창(모달)은 항상 화면 맨 앞에 떠야 한다.
 // 위쪽 제목/탭 묶음은 가로 스크롤을 따라오게 하려고 sticky 로 묶여 있는데,

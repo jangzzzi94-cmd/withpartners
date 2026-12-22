@@ -696,7 +696,10 @@ function parseWorkbookForPerson(workbook, fileName){
   const before = parseWon(beforeRaw);
   const after  = parseWon(afterRaw);
 
-  const sections = SECTIONS_MAP.map(sec => {
+  // 회원이 보장차이 구성을 직접 바꿔서 내려받은 파일은 줄 위치가 제각각이라, 파일 안에 함께 적어둔
+  // 담보 목록(숨김 시트 _wp_diff: 묶음 이름 / 담보 이름 / 전 / 후)을 이름 그대로 읽는다.
+  const dynSections = wpReadDynSections(workbook);
+  const sections = dynSections || SECTIONS_MAP.map(sec => {
     const secName = cellText(ws, 'C'+sec.anchorRow) || '';
     const items = sec.rows.map(r => {
       const label = cellText(ws, 'D'+r) || '';
@@ -723,7 +726,47 @@ function parseWorkbookForPerson(workbook, fileName){
     diff: b - a,
     pct: b > 0 ? ((b-a)/b*100) : 0,
     sections,
+    dyn: !!dynSections,
   };
+}
+function wpReadDynSections(workbook){
+  const sn = '_wp_diff';
+  const ws = workbook.Sheets && workbook.Sheets[sn];
+  if(!ws) return null;
+  const out = [];
+  for(let r = 1; r <= 400; r++){
+    const label = cellText(ws, 'C'+r);
+    if(!label) break;
+    const secName = cellText(ws, 'B'+r) || '';
+    const bv = wpXVal(workbook, ws, sn, 'D'+r);
+    const av = wpXVal(workbook, ws, sn, 'E'+r);
+    let sec = out[out.length-1];
+    if(!sec || sec.name !== secName){ sec = { name: secName, items: [] }; out.push(sec); }
+    const idv = cellVal(ws, 'F'+r), idn = Number(idv);
+    sec.items.push({ row: r, label, key: (idn >= 9 && idn < 100000) ? ('i'+idn) : ('l'+wpKey(label)),
+      before: (bv === undefined || bv === '') ? undefined : Number(bv),
+      after:  (av === undefined || av === '') ? undefined : Number(av) });
+  }
+  return out.length ? out : null;
+}
+// 가족마다 담보 구성이 다를 수 있으면(직접 구성한 파일이 섞여 있으면) 담보 이름을 기준으로 한 표로 합친다.
+function wpKey(s){ return String(s == null ? '' : s).replace(/\s+/g,''); }
+// 예전(고정) 양식의 줄 -> 담보 번호. 직접 구성한 파일과 같은 담보끼리 한 줄로 합치기 위해 쓴다.
+const WP_OLD_ROW_ID = {9:11,10:12,11:13,12:14,14:15,16:18,17:19,19:21,20:22,21:23,22:24,23:25,24:26,25:27,27:34,28:35};
+function wpItemKey(p, it){ if(it.key) return it.key; if(!p.dyn && WP_OLD_ROW_ID[it.row]) return 'i'+WP_OLD_ROW_ID[it.row]; return 'l'+wpKey(it.label); }
+function wpItemMap(p){
+  if(p._km) return p._km;
+  const m = {}; (p.sections || []).forEach(sec => sec.items.forEach(it => { const k = wpItemKey(p, it); if(!(k in m)) m[k] = it; }));
+  p._km = m; return m;
+}
+function wpMergedTemplate(valid){
+  const secs = [], seen = {};
+  valid.forEach(p => { (p.sections || []).forEach(sec => {
+    let t = secs.find(x => wpKey(x.name) === wpKey(sec.name));
+    if(!t){ t = { name: sec.name, items: [] }; secs.push(t); }
+    sec.items.forEach(it => { const k = wpItemKey(p, it); if(it.label && !seen[k]){ seen[k] = 1; t.items.push({ label: it.label, key: k }); } });
+  }); });
+  return secs.filter(x => x.items.length);
 }
 
 async function handleFiles(fileList){
@@ -1003,7 +1046,9 @@ function renderDetailTable(valid){
   premiumRow += '</tr>';
 
   let bodyRows = '';
-  itemTemplate.forEach(sec => {
+  const byName = valid.some(p => p.dyn);
+  const tpl = byName ? wpMergedTemplate(valid) : itemTemplate;
+  tpl.forEach(sec => {
     sec.items.forEach((item, idx) => {
       bodyRows += '<tr>';
       if(idx === 0){
@@ -1011,8 +1056,13 @@ function renderDetailTable(valid){
       }
       bodyRows += `<td class="item-cell">${escapeHtml(item.label)}</td>`;
       valid.forEach(p => {
-        const secForP = p.sections.find(s => s.name === sec.name) || p.sections[itemTemplate.indexOf(sec)];
-        const it = secForP ? secForP.items[idx] : undefined;
+        let it;
+        if(byName){
+          it = wpItemMap(p)[item.key];
+        } else {
+          const secForP = p.sections.find(s => s.name === sec.name) || p.sections[itemTemplate.indexOf(sec)];
+          it = secForP ? secForP.items[idx] : undefined;
+        }
         const bv = it ? it.before : undefined;
         const av = it ? it.after : undefined;
         bodyRows += `<td class="num col-before ${bv===undefined?'dim':''}">${bv===undefined?'-':fmt(bv)}</td>`;
